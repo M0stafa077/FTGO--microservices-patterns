@@ -29,13 +29,7 @@ Run every command from `apps/order-service`.
 
 - `./gradlew build` compiles with Error Prone and NullAway, and runs `spotlessCheck`. It must pass with zero warnings: the compiler runs with `-Werror`.
 - `./gradlew spotlessApply` formats the code with google-java-format.
-- `./gradlew bootRun` starts the service on port 8082. Until phase 12.3 maps `ORDER_DATABASE_URL`, give it the data source:
-
-  ```
-  SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/order_db \
-  SPRING_DATASOURCE_USERNAME=order_service SPRING_DATASOURCE_PASSWORD=order_service \
-  ./gradlew bootRun
-  ```
+- `./gradlew bootRun` starts the service on port 8082. It reads the root `.env`, and a real environment variable wins over the file. Start the Consumer Service too: the service loads the access-token keys from its JWKS.
 
 Gradle builds this service on its own. It has no `package.json`, and the root pnpm scripts do not call it.
 
@@ -47,7 +41,13 @@ Package by feature under `com.ftgo.orderservice`:
 - `restaurant`: the restaurant replica, with `Restaurant`, `MenuItem`, `RestaurantRepository`, `RestaurantService`, and the event listener.
 - `saga`: the saga orchestrator, `CreateOrderSaga`, `CancelOrderSaga`, and `ReviseOrderSaga`.
 - `messaging`: the outbox, the relay, and the duplicate check.
-- `config`, `security`, and `exception`: the cross-cutting parts.
+- `config`, `security`, `exception`, and `observability`: the cross-cutting parts. `observability` holds the correlation id filter and the tracing setup.
+
+## Configuration
+
+- Every environment variable keeps the name it has in `.env.example`. `application.yml` maps it once, to an `ftgo.*` property.
+- Each `ftgo.*` group is a validated `@ConfigurationProperties` record in `config`. An invalid value stops the start.
+- A Spring property reads the `ftgo.*` property, never the variable. When a Spring library reads its value before our records are validated, give it the value through a bean built from the record instead, such as a `ConnectionDetails` bean.
 
 ## Null safety
 
@@ -71,12 +71,15 @@ Package by feature under `com.ftgo.orderservice`:
 - Ids are `UUID` values that the code assigns. Never use `@GeneratedValue`, because other services use the order id.
 - `@Version` maps the `version` column for optimistic locking.
 - Flyway owns the schema. Hibernate only validates it (`ddl-auto=validate`), and `open-in-view` is off.
+- Flyway makes `V1` the baseline on an existing `order_db`. A database that Flyway created has no Kysely history, so the TypeScript `migrate` fails on it. While `apps/order-service-ts` exists, create a new `order_db` with the TypeScript `migrate`.
 - Money is an integer amount in minor units (cents) plus a currency. Never a `double`.
 - Time comes from the injected `java.time.Clock`. Never call `Instant.now()` without it.
 
 ## Errors
 
 - Name an exception after the problem, with the `Exception` suffix: `OrderNotFoundException`, `IllegalStateTransitionException`, `UnknownRestaurantException`.
+- Every exception extends one category in `exception`, and carries a stable `code` such as `order.not_found`: `InvalidInputException` (400), `ResourceNotFoundException` (404), `ConflictException` (409), `RuleViolationException` (422), or `ServiceUnavailableException` (503).
+- `ProblemDetailsWriter` builds every error body, also for the security errors that never reach the advice.
 - A `@RestControllerAdvice` that extends `ResponseEntityExceptionHandler` turns exceptions into Spring's `ProblemDetail`.
 - Each Problem Details response keeps the `code`, `correlationId`, and `errors[]` fields of the fixtures, because the API Gateway and the clients read them.
 - Never swallow an exception. Never log an exception and then rethrow it.
