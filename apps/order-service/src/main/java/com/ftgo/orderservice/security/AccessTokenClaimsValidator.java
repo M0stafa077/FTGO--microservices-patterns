@@ -10,8 +10,9 @@ import org.springframework.security.oauth2.jwt.Jwt;
 class AccessTokenClaimsValidator implements OAuth2TokenValidator<Jwt> {
 
   static final String ROLE_CLAIM = "role";
-  private static final Pattern UUID_FORMAT =
-      Pattern.compile("[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}");
+  private static final Pattern UUID_FORMAT = Pattern.compile(
+    "[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+  );
 
   @Override
   public OAuth2TokenValidatorResult validate(Jwt token) {
@@ -28,12 +29,13 @@ class AccessTokenClaimsValidator implements OAuth2TokenValidator<Jwt> {
     if (!(role instanceof String name) || !Role.isKnown(name)) {
       return failure("The role claim is not a known role");
     }
-  
+
     return OAuth2TokenValidatorResult.success();
   }
 
   private static OAuth2TokenValidatorResult failure(String description) {
     return OAuth2TokenValidatorResult.failure(
-        new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, description, null));
+      new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, description, null)
+    );
   }
 }

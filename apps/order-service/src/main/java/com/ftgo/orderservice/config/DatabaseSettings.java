@@ -11,5 +11,6 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ftgo.database")
 public record DatabaseSettings(
-    @NotBlank @Size(max = 2048) @Pattern(regexp = "postgres(ql)?://.+") String url,
-    @Min(1) @Max(100) int poolSize) {}
+  @NotBlank @Size(max = 2048) @Pattern(regexp = "postgres(ql)?://.+") String url,
+  @Min(1) @Max(100) int poolSize
+) {}

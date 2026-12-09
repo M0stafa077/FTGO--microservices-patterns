@@ -23,8 +23,36 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  kafka:
+    consumer:
+      group-id: order-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        '[enable.idempotence]': true
+        '[delivery.timeout.ms]': 10000
+        '[request.timeout.ms]': 5000
+        '[linger.ms]': 0
+        '[max.block.ms]': 10000
+    listener:
+      ack-mode: record
+      concurrency: 3
+      observation-enabled: true
   lifecycle:
     timeout-per-shutdown-phase: 30s
+  task:
+    scheduling:
+      pool:
+        size: 2
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
 
 server:
   shutdown: graceful
@@ -32,6 +60,7 @@ server:
 logging:
   level:
     root: ${ftgo.logging.level}
+    '[org.hibernate.orm.jdbc.error]': off
   structured:
     format:
       console: logstash
@@ -50,7 +79,7 @@ management:
         live:
           include: livenessState
         ready:
-          include: readinessState,db
+          include: readinessState,db,messaging
   otlp:
     metrics:
       export:
@@ -81,3 +110,15 @@ ftgo:
   tracing:
     endpoint: ${TRACING_ENDPOINT:http://localhost:4318/v1/traces}
     sample-ratio: ${TRACING_SAMPLE_RATIO:1}
+  kafka:
+    brokers: ${KAFKA_BROKERS:localhost:9092}
+    client-id: ${KAFKA_CLIENT_ID:order-service}
+    connection-timeout-ms: ${KAFKA_CONNECTION_TIMEOUT_MS:5000}
+  outbox:
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:500}
+    batch-size: ${OUTBOX_BATCH_SIZE:100}
+    retention-days: ${OUTBOX_RETENTION_DAYS:7}
+  handlers:
+    max-attempts: ${HANDLER_MAX_ATTEMPTS:5}
+    max-backoff-ms: ${HANDLER_MAX_BACKOFF_MS:30000}
+    processed-messages-retention-days: ${PROCESSED_MESSAGES_RETENTION_DAYS:14}

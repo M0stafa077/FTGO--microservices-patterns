@@ -20,7 +20,8 @@ class OrderDatabaseConnectionDetails implements JdbcConnectionDetails {
     String userInfo = url.getRawUserInfo();
     if (userInfo == null || !userInfo.contains(":")) {
       throw new IllegalArgumentException(
-          "ftgo.database.url must contain a user name and a password");
+        "ftgo.database.url must contain a user name and a password"
+      );
     }
 
     int separator = userInfo.indexOf(':');

@@ -8,4 +8,5 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ftgo.logging")
 public record LoggingSettings(
-    @NotNull @Pattern(regexp = "fatal|error|warn|info|debug|trace") String level) {}
+  @NotNull @Pattern(regexp = "fatal|error|warn|info|debug|trace") String level
+) {}

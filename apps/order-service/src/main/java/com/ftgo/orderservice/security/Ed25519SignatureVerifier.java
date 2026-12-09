@@ -20,8 +20,11 @@ class Ed25519SignatureVerifier implements JWSVerifier {
   private final JCAContext jcaContext = new JCAContext();
 
   @Override
-  public boolean verify(JWSHeader header, byte[] signingInput, Base64URL signature)
-      throws JOSEException {
+  public boolean verify(
+    JWSHeader header,
+    byte[] signingInput,
+    Base64URL signature
+  ) throws JOSEException {
     try {
       Signature verifier = Signature.getInstance("Ed25519");
       verifier.initVerify(key);

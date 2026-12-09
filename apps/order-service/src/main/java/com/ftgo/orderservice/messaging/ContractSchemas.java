@@ -1,0 +1,106 @@
+package com.ftgo.orderservice.messaging;
+
+import com.ftgo.orderservice.exception.FieldIssue;
+import com.networknt.schema.Error;
+import com.networknt.schema.Schema;
+import com.networknt.schema.SchemaRegistry;
+import com.networknt.schema.SchemaRegistryConfig;
+import com.networknt.schema.SpecificationVersion;
+import com.networknt.schema.path.PathType;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+
+@Component
+public class ContractSchemas {
+
+  private static final String PAYLOAD_INVALID = "The message payload is not valid.";
+  private static final String ENVELOPE_INVALID = "The message envelope is not valid.";
+  private static final String EVENT_HEADERS_LOCATION = "messaging/EventHeaders.json";
+
+  private static final List<String> SCHEMA_PATHS = List.of(
+    "events/RestaurantCreated",
+    "events/RestaurantMenuRevised"
+  );
+
+  private final Map<String, Schema> schemasByType;
+  private final Schema eventHeaders;
+
+  ContractSchemas() {
+    SchemaRegistry registry = schemaRegistry();
+    this.schemasByType = SCHEMA_PATHS.stream().collect(
+      Collectors.toUnmodifiableMap(ContractSchemas::typeOf, path ->
+        load(registry, "contracts/" + path + ".json")
+      )
+    );
+
+    this.eventHeaders = load(registry, EVENT_HEADERS_LOCATION);
+  }
+
+  public void validateEventHeaders(JsonNode headers) {
+    check(eventHeaders, headers, ENVELOPE_INVALID);
+  }
+
+  public void validate(String type, JsonNode payload) {
+    Schema schema = schemasByType.get(type);
+    if (schema == null) {
+      throw new IllegalArgumentException("No contract schema is loaded for " + type);
+    }
+
+    check(schema, payload, PAYLOAD_INVALID);
+  }
+
+  private static void check(Schema schema, JsonNode value, String message) {
+    List<Error> errors = schema.validate(value);
+    if (!errors.isEmpty()) {
+      throw new InvalidMessageException(
+        message,
+        errors.stream().map(ContractSchemas::issueOf).toList()
+      );
+    }
+  }
+
+  private static SchemaRegistry schemaRegistry() {
+    SchemaRegistryConfig config = SchemaRegistryConfig.builder()
+      .formatAssertionsEnabled(true)
+      .locale(Locale.ENGLISH)
+      .pathType(PathType.JSON_POINTER)
+      .build();
+
+    return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12, builder ->
+      builder.schemaRegistryConfig(config)
+    );
+  }
+
+  private static Schema load(SchemaRegistry registry, String location) {
+    try (InputStream stream = new ClassPathResource(location).getInputStream()) {
+      return registry.getSchema(stream);
+    } catch (IOException | RuntimeException exception) {
+      throw new IllegalStateException(
+        "Cannot load the schema " + location + " from the classpath",
+        exception
+      );
+    }
+  }
+
+  private static String typeOf(String path) {
+    return path.substring(path.lastIndexOf('/') + 1);
+  }
+
+  private static FieldIssue issueOf(Error error) {
+    String location = "#" + error.getInstanceLocation();
+    String property = error.getProperty();
+
+    return switch (error.getKeyword()) {
+      case "required" -> new FieldIssue(location + "/" + property, "is required");
+      case "additionalProperties" -> new FieldIssue(location + "/" + property, "is not allowed");
+      default -> new FieldIssue(location, error.getMessage());
+    };
+  }
+}

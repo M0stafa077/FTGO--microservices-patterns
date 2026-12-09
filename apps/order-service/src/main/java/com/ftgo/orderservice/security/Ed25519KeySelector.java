@@ -28,15 +28,17 @@ import org.jspecify.annotations.Nullable;
 class Ed25519KeySelector implements JWSKeySelector<SecurityContext> {
 
   private static final byte[] X509_PREFIX = {
-    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00
+    0x30, 0x2a, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x03, 0x21, 0x00,
   };
 
   private final JWKSource<SecurityContext> keySource;
   private final AtomicBoolean hasLoadedKeys = new AtomicBoolean();
 
   @Override
-  public List<PublicKey> selectJWSKeys(JWSHeader header, @Nullable SecurityContext context)
-      throws KeySourceException {
+  public List<PublicKey> selectJWSKeys(
+    JWSHeader header,
+    @Nullable SecurityContext context
+  ) throws KeySourceException {
     if (!JWSAlgorithm.EdDSA.equals(header.getAlgorithm())) {
       return List.of();
     }
@@ -47,8 +49,10 @@ class Ed25519KeySelector implements JWSKeySelector<SecurityContext> {
     return keys;
   }
 
-  private List<JWK> matchingKeys(JWSHeader header, @Nullable SecurityContext context)
-      throws KeySourceException {
+  private List<JWK> matchingKeys(
+    JWSHeader header,
+    @Nullable SecurityContext context
+  ) throws KeySourceException {
     try {
       List<JWK> keys = keySource.get(new JWKSelector(matcherFor(header)), context);
       hasLoadedKeys.set(true);
@@ -62,11 +66,10 @@ class Ed25519KeySelector implements JWSKeySelector<SecurityContext> {
   }
 
   private static JWKMatcher matcherFor(JWSHeader header) {
-    JWKMatcher.Builder matcher =
-        new JWKMatcher.Builder()
-            .keyType(KeyType.OKP)
-            .curve(Curve.Ed25519)
-            .keyUses(KeyUse.SIGNATURE, null);
+    JWKMatcher.Builder matcher = new JWKMatcher.Builder()
+      .keyType(KeyType.OKP)
+      .curve(Curve.Ed25519)
+      .keyUses(KeyUse.SIGNATURE, null);
     String keyId = header.getKeyID();
     if (keyId != null) {
       matcher.keyID(keyId);

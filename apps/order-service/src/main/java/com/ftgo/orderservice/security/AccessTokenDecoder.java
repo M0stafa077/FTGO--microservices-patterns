@@ -41,13 +41,16 @@ class AccessTokenDecoder implements JwtDecoder {
     processor.setJWTClaimsSetVerifier((claims, context) -> {});
     this.delegate = new NimbusJwtDecoder(processor);
     this.delegate.setJwtValidator(
-        new DelegatingOAuth2TokenValidator<>(
-            new JwtTimestampValidator(CLOCK_SKEW),
-            new JwtIssuerValidator(settings.issuer()),
-            new JwtClaimValidator<@Nullable List<String>>(
-                JwtClaimNames.AUD,
-                audience -> audience != null && audience.contains(settings.audience())),
-            new AccessTokenClaimsValidator()));
+      new DelegatingOAuth2TokenValidator<>(
+        new JwtTimestampValidator(CLOCK_SKEW),
+        new JwtIssuerValidator(settings.issuer()),
+        new JwtClaimValidator<@Nullable List<String>>(
+          JwtClaimNames.AUD,
+          audience -> audience != null && audience.contains(settings.audience())
+        ),
+        new AccessTokenClaimsValidator()
+      )
+    );
   }
 
   @Override
@@ -59,8 +62,9 @@ class AccessTokenDecoder implements JwtDecoder {
     try {
       URL jwksUrl = URI.create(settings.jwksUrl()).toURL();
       return JWKSourceBuilder.create(
-              jwksUrl, new DefaultResourceRetriever(JWKS_TIMEOUT_MILLIS, JWKS_TIMEOUT_MILLIS))
-          .build();
+        jwksUrl,
+        new DefaultResourceRetriever(JWKS_TIMEOUT_MILLIS, JWKS_TIMEOUT_MILLIS)
+      ).build();
     } catch (MalformedURLException invalidUrl) {
       throw new IllegalArgumentException("ftgo.access-token.jwks-url is not a URL", invalidUrl);
     }

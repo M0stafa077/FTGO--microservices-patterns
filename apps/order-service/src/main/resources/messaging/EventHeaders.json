@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EventHeaders",
+  "type": "object",
+  "required": ["messageId", "type", "timestamp", "correlationId", "aggregateType", "aggregateId"],
+  "properties": {
+    "messageId": { "type": "string", "format": "uuid" },
+    "type": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "correlationId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "tracestate": { "type": "string", "maxLength": 512 },
+    "aggregateType": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "aggregateId": { "type": "string", "minLength": 1, "maxLength": 100 }
+  },
+  "additionalProperties": false
+}

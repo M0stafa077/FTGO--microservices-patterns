@@ -20,16 +20,20 @@ class ProblemDetailsAuthenticationEntryPoint implements AuthenticationEntryPoint
 
   @Override
   public void commence(
-      HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
-      throws IOException {
+    HttpServletRequest request,
+    HttpServletResponse response,
+    AuthenticationException exception
+  ) throws IOException {
     response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
     writer.write(
-        response,
-        writer.problem(
-            request,
-            HttpStatus.UNAUTHORIZED,
-            "auth.invalid_access_token",
-            "A valid bearer access token is required.",
-            List.of()));
+      response,
+      writer.problem(
+        request,
+        HttpStatus.UNAUTHORIZED,
+        "auth.invalid_access_token",
+        "A valid bearer access token is required.",
+        List.of()
+      )
+    );
   }
 }

@@ -23,20 +23,24 @@ class BearerTokenFailureHandler implements AuthenticationFailureHandler {
 
   @Override
   public void onAuthenticationFailure(
-      HttpServletRequest request, HttpServletResponse response, AuthenticationException exception)
-      throws IOException {
+    HttpServletRequest request,
+    HttpServletResponse response,
+    AuthenticationException exception
+  ) throws IOException {
     if (!(exception instanceof AuthenticationServiceException)) {
       entryPoint.commence(request, response, exception);
       return;
     }
     log.error("Request failed with auth.keys_unavailable", exception);
     writer.write(
-        response,
-        writer.problem(
-            request,
-            HttpStatus.SERVICE_UNAVAILABLE,
-            "auth.keys_unavailable",
-            "A dependency is temporarily unavailable. Retry later.",
-            List.of()));
+      response,
+      writer.problem(
+        request,
+        HttpStatus.SERVICE_UNAVAILABLE,
+        "auth.keys_unavailable",
+        "A dependency is temporarily unavailable. Retry later.",
+        List.of()
+      )
+    );
   }
 }

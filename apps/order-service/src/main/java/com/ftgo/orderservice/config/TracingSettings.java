@@ -11,5 +11,6 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ftgo.tracing")
 public record TracingSettings(
-    @NotBlank @Size(max = 2048) @Pattern(regexp = "https?://.+") String endpoint,
-    @DecimalMin("0") @DecimalMax("1") double sampleRatio) {}
+  @NotBlank @Size(max = 2048) @Pattern(regexp = "https?://.+") String endpoint,
+  @DecimalMin("0") @DecimalMax("1") double sampleRatio
+) {}

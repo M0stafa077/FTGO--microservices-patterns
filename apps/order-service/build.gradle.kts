@@ -35,11 +35,18 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql")
     implementation("org.jspecify:jspecify")
     implementation("net.ttddyy.observation:datasource-micrometer-spring-boot:2.3.1")
+    implementation("com.networknt:json-schema-validator:3.0.9")
     compileOnly("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.projectlombok:lombok")
     errorprone("com.google.errorprone:error_prone_core:2.53.0")
     errorprone("com.uber.nullaway:nullaway:0.14.4")
+}
+
+tasks.processResources {
+    from("../../libs/contracts/json-schema") {
+        into("contracts")
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -54,8 +61,15 @@ tasks.withType<JavaCompile>().configureEach {
 
 spotless {
     java {
-        googleJavaFormat()
         removeUnusedImports()
         formatAnnotations()
+        prettier(mapOf("prettier" to "3.9.10", "prettier-plugin-java" to "2.12.0"))
+            .config(
+                mapOf(
+                    "parser" to "java",
+                    "plugins" to listOf("prettier-plugin-java"),
+                    "printWidth" to 100,
+                ),
+            )
     }
 }

@@ -28,7 +28,7 @@ Never run this service and the TypeScript service at the same time (plan, sectio
 Run every command from `apps/order-service`.
 
 - `./gradlew build` compiles with Error Prone and NullAway, and runs `spotlessCheck`. It must pass with zero warnings: the compiler runs with `-Werror`.
-- `./gradlew spotlessApply` formats the code with google-java-format.
+- `./gradlew spotlessApply` formats the code with Prettier Java (`prettier-plugin-java`, print width 100): a 2-space indent, and each closing `)` of a wrapped call on its own line. Spotless runs it through Node, so Node and npm must be installed.
 - `./gradlew bootRun` starts the service on port 8082. It reads the root `.env`, and a real environment variable wins over the file. Start the Consumer Service too: the service loads the access-token keys from its JWKS.
 
 Gradle builds this service on its own. It has no `package.json`, and the root pnpm scripts do not call it.
@@ -40,7 +40,8 @@ Package by feature under `com.ftgo.orderservice`:
 - `order`: `Order`, `OrderLineItem`, `OrderState`, `OrderRepository`, `OrderService`, `OrderController`, and `dto/`.
 - `restaurant`: the restaurant replica, with `Restaurant`, `MenuItem`, `RestaurantRepository`, `RestaurantService`, and the event listener.
 - `saga`: the saga orchestrator, `CreateOrderSaga`, `CancelOrderSaga`, and `ReviseOrderSaga`.
-- `messaging`: the outbox, the relay, and the duplicate check.
+- `messaging`: the outbox and its relay, receiving (decoder, dispatcher, duplicate check), failure handling and dead letters, the contract schemas, the retention cleanup, and the messaging health indicator.
+- `money`: `Money`, which `restaurant` and `order` share.
 - `config`, `security`, `exception`, and `observability`: the cross-cutting parts. `observability` holds the correlation id filter and the tracing setup.
 
 ## Configuration
@@ -66,14 +67,27 @@ Package by feature under `com.ftgo.orderservice`:
 
 ## Persistence
 
-- `Order`, `OrderLineItem`, `Restaurant`, and `MenuItem` are `@Entity` classes. `DeliveryInformation`, `Address`, and `Money` are `@Embeddable`.
+- `Order`, `OrderLineItem`, and `Restaurant` are `@Entity` classes. `MenuItem`, `DeliveryInformation`, `Address`, and `Money` are `@Embeddable`.
+- `Restaurant` keeps its menu as an `@ElementCollection` of `MenuItem` with an `@OrderColumn`. A revision sets a new list and never changes the old one. Hibernate then deletes the old rows before it inserts the new ones, so the `(restaurant_id, id)` and `(restaurant_id, position)` keys hold.
 - Each aggregate has a `JpaRepository`: `OrderRepository` and `RestaurantRepository`.
-- Ids are `UUID` values that the code assigns. Never use `@GeneratedValue`, because other services use the order id.
-- `@Version` maps the `version` column for optimistic locking.
+- Aggregate ids are `UUID` values that the code assigns. Never use `@GeneratedValue` on them, because other services use the order id. The outbox row is the exception: Postgres assigns its `id`, and the message id is the separate `message_id` column.
+- `@Version` maps the `version` column for optimistic locking. An entity with an assigned id and no `@Version` implements `Persistable`, like `Restaurant`. Otherwise `save` runs `merge` and reads the row before it inserts it.
 - Flyway owns the schema. Hibernate only validates it (`ddl-auto=validate`), and `open-in-view` is off.
 - Flyway makes `V1` the baseline on an existing `order_db`. A database that Flyway created has no Kysely history, so the TypeScript `migrate` fails on it. While `apps/order-service-ts` exists, create a new `order_db` with the TypeScript `migrate`.
-- Money is an integer amount in minor units (cents) plus a currency. Never a `double`.
+- Money is an integer amount in minor units (cents) plus a currency. Never a `double`. `Money` maps `amount` as an `int` and `currency` as `character(3)` (`@JdbcTypeCode(SqlTypes.CHAR)`), because the columns have those types. The owning class names the columns with `@AttributeOverride`, for example `price_amount` and `price_currency`.
 - Time comes from the injected `java.time.Clock`. Never call `Instant.now()` without it.
+
+## Messaging
+
+- **Publish** with `Outbox.append(OutgoingMessage)`, inside the transaction that changes the aggregate. It runs with `Propagation.MANDATORY`, so a call outside a transaction fails. It validates the payload against its contract schema and adds the standard headers. `OutboxRelay` sends the rows to Kafka. A feature never calls `KafkaTemplate`.
+- **Receive** with one `@KafkaListener` per topic. It passes each record to `MessageDispatcher`, with one `MessageHandler` per message type: the type, the payload record, and the work. The dispatcher skips a type with no handler, validates the envelope and the payload with `IncomingMessageDecoder`, and runs the work in `EffectivelyOnce`. That is one transaction, which also records the message id in `processed_messages`, so a duplicate does nothing. A service method that a handler calls uses `Propagation.MANDATORY`.
+- A new message type needs its schema path in `ContractSchemas` and a payload record in the feature that reads it, with every property of the schema.
+- **Failures.** `FailureClass` reads the exception and its causes, and decides what happens to the record:
+  - `InvalidInputException`, `ResourceNotFoundException`, or `RuleViolationException`: the dead-letter topic `<topic>.dlq` at once.
+  - Postgres or Kafka is unavailable (`ServiceUnavailableException`, a connection failure, or SQL state `08`, `53`, or `57P`): retries with back-off and no limit. The listener pauses during each back-off.
+  - Any other exception: `HANDLER_MAX_ATTEMPTS` attempts, then the dead-letter topic.
+
+  So throw the exception category that matches the problem. `MessageFailureLog` logs each retry and each dead letter once, so a handler does not log its own failure.
 
 ## Errors
 

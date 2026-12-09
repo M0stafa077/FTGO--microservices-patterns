@@ -16,30 +16,29 @@ class SecurityConfiguration {
 
   @Bean
   SecurityFilterChain securityFilterChain(
-      HttpSecurity http,
-      AccessTokenDecoder decoder,
-      ProblemDetailsAuthenticationEntryPoint entryPoint,
-      BearerTokenFailureHandler failureHandler) {
-    return http.csrf(AbstractHttpConfigurer::disable)
-        .httpBasic(AbstractHttpConfigurer::disable)
-        .formLogin(AbstractHttpConfigurer::disable)
-        .logout(AbstractHttpConfigurer::disable)
-        .requestCache(AbstractHttpConfigurer::disable)
-        .sessionManagement(
-            session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .authorizeHttpRequests(requests ->
-            requests
-                .requestMatchers("/health", "/health/**")
-                .permitAll()
-                .anyRequest()
-                .authenticated())
-        .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint))
-        .oauth2ResourceServer(resourceServer ->
-            resourceServer
-                .authenticationEntryPoint(entryPoint)
-                .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(roleConverter()))
-                .withObjectPostProcessor(failureHandlerFor(failureHandler)))
-        .build();
+    HttpSecurity http,
+    AccessTokenDecoder decoder,
+    ProblemDetailsAuthenticationEntryPoint entryPoint,
+    BearerTokenFailureHandler failureHandler
+  ) {
+    return http
+      .csrf(AbstractHttpConfigurer::disable)
+      .httpBasic(AbstractHttpConfigurer::disable)
+      .formLogin(AbstractHttpConfigurer::disable)
+      .logout(AbstractHttpConfigurer::disable)
+      .requestCache(AbstractHttpConfigurer::disable)
+      .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+      .authorizeHttpRequests(requests ->
+        requests.requestMatchers("/health", "/health/**").permitAll().anyRequest().authenticated()
+      )
+      .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(entryPoint))
+      .oauth2ResourceServer(resourceServer ->
+        resourceServer
+          .authenticationEntryPoint(entryPoint)
+          .jwt(jwt -> jwt.decoder(decoder).jwtAuthenticationConverter(roleConverter()))
+          .withObjectPostProcessor(failureHandlerFor(failureHandler))
+      )
+      .build();
   }
 
   private static JwtAuthenticationConverter roleConverter() {
@@ -53,7 +52,8 @@ class SecurityConfiguration {
   }
 
   private static ObjectPostProcessor<BearerTokenAuthenticationFilter> failureHandlerFor(
-      BearerTokenFailureHandler failureHandler) {
+    BearerTokenFailureHandler failureHandler
+  ) {
     return new ObjectPostProcessor<>() {
       @Override
       public <O extends BearerTokenAuthenticationFilter> O postProcess(O filter) {

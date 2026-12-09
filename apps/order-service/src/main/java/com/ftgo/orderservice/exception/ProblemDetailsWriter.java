@@ -23,27 +23,38 @@ public class ProblemDetailsWriter {
 
   private static final String TYPE_PREFIX = "urn:ftgo:problem:";
 
-  private static final Map<Integer, String> TITLES =
-      Map.of(
-          400, "Bad Request",
-          401, "Unauthorized",
-          403, "Forbidden",
-          404, "Not Found",
-          405, "Method Not Allowed",
-          409, "Conflict",
-          415, "Unsupported Media Type",
-          422, "Unprocessable Entity",
-          500, "Internal Server Error",
-          503, "Service Unavailable");
+  private static final Map<Integer, String> TITLES = Map.of(
+    400,
+    "Bad Request",
+    401,
+    "Unauthorized",
+    403,
+    "Forbidden",
+    404,
+    "Not Found",
+    405,
+    "Method Not Allowed",
+    409,
+    "Conflict",
+    415,
+    "Unsupported Media Type",
+    422,
+    "Unprocessable Entity",
+    500,
+    "Internal Server Error",
+    503,
+    "Service Unavailable"
+  );
 
   private final JsonMapper jsonMapper;
 
   public ProblemDetail problem(
-      HttpServletRequest request,
-      HttpStatusCode status,
-      String code,
-      String detail,
-      List<FieldIssue> issues) {
+    HttpServletRequest request,
+    HttpStatusCode status,
+    String code,
+    String detail,
+    List<FieldIssue> issues
+  ) {
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
     problem.setType(URI.create(TYPE_PREFIX + code));
     problem.setTitle(titleOf(status));
@@ -58,8 +69,8 @@ public class ProblemDetailsWriter {
 
   public ResponseEntity<Object> response(ProblemDetail problem) {
     return ResponseEntity.status(problem.getStatus())
-        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(problem);
+      .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+      .body(problem);
   }
 
   public void write(HttpServletResponse response, ProblemDetail problem) throws IOException {

@@ -23,16 +23,18 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
 
   public static final String HEADER = "x-correlation-id";
   public static final String ATTRIBUTE = CorrelationIdFilter.class.getName() + ".id";
-  private static final String MDC_KEY = "correlationId";
-  private static final String SPAN_TAG = "ftgo.correlation_id";
+  public static final String MDC_KEY = "correlationId";
+  public static final String SPAN_TAG = "ftgo.correlation_id";
   private static final Pattern FORMAT = Pattern.compile("[A-Za-z0-9._-]{1,128}");
 
   private final Tracer tracer;
 
   @Override
   protected void doFilterInternal(
-      HttpServletRequest request, HttpServletResponse response, FilterChain chain)
-      throws ServletException, IOException {
+    HttpServletRequest request,
+    HttpServletResponse response,
+    FilterChain chain
+  ) throws ServletException, IOException {
     String correlationId = correlationIdOf(request);
     request.setAttribute(ATTRIBUTE, correlationId);
     response.setHeader(HEADER, correlationId);

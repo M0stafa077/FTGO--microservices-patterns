@@ -9,6 +9,7 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties("ftgo.access-token")
 public record AccessTokenSettings(
-    @NotBlank @Size(max = 256) String issuer,
-    @NotBlank @Size(max = 256) String audience,
-    @NotBlank @Size(max = 2048) @Pattern(regexp = "https?://.+") String jwksUrl) {}
+  @NotBlank @Size(max = 256) String issuer,
+  @NotBlank @Size(max = 256) String audience,
+  @NotBlank @Size(max = 2048) @Pattern(regexp = "https?://.+") String jwksUrl
+) {}
