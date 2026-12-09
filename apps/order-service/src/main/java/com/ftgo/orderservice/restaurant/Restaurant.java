@@ -14,6 +14,7 @@ import jakarta.persistence.Transient;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -72,6 +73,13 @@ public class Restaurant implements Persistable<UUID> {
 
   public List<MenuItem> getMenuItems() {
     return List.copyOf(menuItems);
+  }
+
+  public Optional<MenuItem> findMenuItem(String menuItemId) {
+    return menuItems
+      .stream()
+      .filter(item -> item.getId().equals(menuItemId))
+      .findFirst();
   }
 
   public void reviseMenu(List<MenuItem> revised, Instant now) {

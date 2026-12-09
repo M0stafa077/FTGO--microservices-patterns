@@ -2,6 +2,7 @@ package com.ftgo.orderservice.restaurant;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,11 @@ public class RestaurantService {
 
   private final RestaurantRepository restaurantRepository;
   private final Clock clock;
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Optional<Restaurant> findRestaurant(UUID id) {
+    return restaurantRepository.findById(id);
+  }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void addRestaurant(UUID id, String name, List<MenuItem> menuItems) {

@@ -1,6 +1,8 @@
 package com.ftgo.orderservice.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +29,9 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.MismatchedInputException;
+import tools.jackson.databind.exc.UnrecognizedPropertyException;
 
 @Slf4j
 @RestControllerAdvice
@@ -40,6 +45,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   private static final String INVALID_JSON = "The request body is not valid JSON.";
   private static final String REQUEST_INVALID = "request.invalid";
   private static final String WHOLE_VALUE = "#";
+  private static final Comparator<FieldIssue> ISSUE_ORDER = Comparator.comparing(
+    FieldIssue::pointer
+  ).thenComparing(FieldIssue::detail);
 
   private final ProblemDetailsWriter writer;
 
@@ -140,6 +148,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     HttpStatusCode status,
     WebRequest request
   ) {
+    FieldIssue issue = unreadableValueOf(exception);
+    if (issue != null) {
+      return invalidRequest(request, List.of(issue));
+    }
     return problem(servletRequestOf(request), status, "http.400", INVALID_JSON, List.of());
   }
 
@@ -164,8 +176,42 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
       HttpStatus.BAD_REQUEST,
       REQUEST_INVALID,
       INVALID_REQUEST,
-      issues
+      issues.stream().sorted(ISSUE_ORDER).toList()
     );
+  }
+
+  private static @Nullable FieldIssue unreadableValueOf(HttpMessageNotReadableException exception) {
+    Throwable cause = exception.getCause();
+    while (cause != null && !(cause instanceof MismatchedInputException)) {
+      cause = cause.getCause();
+    }
+    if (!(cause instanceof MismatchedInputException mismatch) || mismatch.getPath().isEmpty()) {
+      return null;
+    }
+    return new FieldIssue(pointerOf(mismatch.getPath()), unreadableDetailOf(mismatch));
+  }
+
+  private static String pointerOf(List<JacksonException.Reference> path) {
+    StringBuilder pointer = new StringBuilder(WHOLE_VALUE);
+    for (JacksonException.Reference reference : path) {
+      String property = reference.getPropertyName();
+      pointer.append('/').append(property == null ? reference.getIndex() : property);
+    }
+    return pointer.toString();
+  }
+
+  private static String unreadableDetailOf(MismatchedInputException mismatch) {
+    if (mismatch instanceof UnrecognizedPropertyException) {
+      return "is not allowed";
+    }
+    Class<?> target = mismatch.getTargetType();
+    if (UUID.class.equals(target)) {
+      return "must match format \"uuid\"";
+    }
+    if (OffsetDateTime.class.equals(target)) {
+      return "must match format \"date-time\"";
+    }
+    return "has an invalid type";
   }
 
   private ResponseEntity<Object> problem(

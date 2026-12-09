@@ -25,6 +25,7 @@ public class ContractSchemas {
   private static final String EVENT_HEADERS_LOCATION = "messaging/EventHeaders.json";
 
   private static final List<String> SCHEMA_PATHS = List.of(
+    "events/OrderCreated",
     "events/RestaurantCreated",
     "events/RestaurantMenuRevised"
   );

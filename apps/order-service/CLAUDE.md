@@ -72,6 +72,7 @@ Package by feature under `com.ftgo.orderservice`:
 - Each aggregate has a `JpaRepository`: `OrderRepository` and `RestaurantRepository`.
 - Aggregate ids are `UUID` values that the code assigns. Never use `@GeneratedValue` on them, because other services use the order id. The outbox row is the exception: Postgres assigns its `id`, and the message id is the separate `message_id` column.
 - `@Version` maps the `version` column for optimistic locking. An entity with an assigned id and no `@Version` implements `Persistable`, like `Restaurant`. Otherwise `save` runs `merge` and reads the row before it inserts it.
+- NullAway checks that the Lombok no-argument constructor of an entity or embeddable initializes every non-null field. It skips the check in a class where a field has a JPA annotation. So an `@Embeddable` such as `Address` marks its required fields `@Column(nullable = false)`.
 - Flyway owns the schema. Hibernate only validates it (`ddl-auto=validate`), and `open-in-view` is off.
 - Flyway makes `V1` the baseline on an existing `order_db`. A database that Flyway created has no Kysely history, so the TypeScript `migrate` fails on it. While `apps/order-service-ts` exists, create a new `order_db` with the TypeScript `migrate`.
 - Money is an integer amount in minor units (cents) plus a currency. Never a `double`. `Money` maps `amount` as an `int` and `currency` as `character(3)` (`@JdbcTypeCode(SqlTypes.CHAR)`), because the columns have those types. The owning class names the columns with `@AttributeOverride`, for example `price_amount` and `price_currency`.
@@ -81,6 +82,7 @@ Package by feature under `com.ftgo.orderservice`:
 
 - **Publish** with `Outbox.append(OutgoingMessage)`, inside the transaction that changes the aggregate. It runs with `Propagation.MANDATORY`, so a call outside a transaction fails. It validates the payload against its contract schema and adds the standard headers. `OutboxRelay` sends the rows to Kafka. A feature never calls `KafkaTemplate`.
 - **Receive** with one `@KafkaListener` per topic. It passes each record to `MessageDispatcher`, with one `MessageHandler` per message type: the type, the payload record, and the work. The dispatcher skips a type with no handler, validates the envelope and the payload with `IncomingMessageDecoder`, and runs the work in `EffectivelyOnce`. That is one transaction, which also records the message id in `processed_messages`, so a duplicate does nothing. A service method that a handler calls uses `Propagation.MANDATORY`.
+- **Domain events.** An aggregate such as `Order` extends Spring Data's `AbstractAggregateRoot` and calls `registerEvent` in the method that changes it. `save` on its repository publishes the events. A plain `@EventListener` in the feature, such as `OrderEventPublisher`, turns each event into a message with `Outbox.append`. It runs inside `save`, so the message commits with the change. Never use `@TransactionalEventListener` for it: by default it runs after the commit. Every change to an order calls `save`, even when dirty checking would write the row anyway, because only `save` publishes the events.
 - A new message type needs its schema path in `ContractSchemas` and a payload record in the feature that reads it, with every property of the schema.
 - **Failures.** `FailureClass` reads the exception and its causes, and decides what happens to the record:
   - `InvalidInputException`, `ResourceNotFoundException`, or `RuleViolationException`: the dead-letter topic `<topic>.dlq` at once.
@@ -96,6 +98,7 @@ Package by feature under `com.ftgo.orderservice`:
 - `ProblemDetailsWriter` builds every error body, also for the security errors that never reach the advice.
 - A `@RestControllerAdvice` that extends `ResponseEntityExceptionHandler` turns exceptions into Spring's `ProblemDetail`.
 - Each Problem Details response keeps the `code`, `correlationId`, and `errors[]` fields of the fixtures, because the API Gateway and the clients read them.
+- An invalid request body gives `request.invalid` with field issues, sorted by pointer. Bean Validation reports all its issues in one response. Jackson stops at the first value that it cannot read (an unknown property, a wrong JSON type, a value that does not convert) and gives one issue for it. So validate a value with a Bean Validation constraint on a `String` when it must be reported together with the others, as `PlaceOrderRequest.restaurantId` does. A body that is not JSON, or whose root is not an object, gives `http.400`.
 - Never swallow an exception. Never log an exception and then rethrow it.
 
 ## Comments

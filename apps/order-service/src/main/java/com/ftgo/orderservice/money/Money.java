@@ -50,4 +50,15 @@ public class Money {
     }
     return new Money((int) amount, normalized);
   }
+
+  public Money add(Money other) {
+    if (!currency.equals(other.currency)) {
+      throw new CurrencyMismatchException(currency, other.currency);
+    }
+    return Money.of((long) amount + other.amount, currency);
+  }
+
+  public Money multiply(int quantity) {
+    return Money.of((long) amount * quantity, currency);
+  }
 }
