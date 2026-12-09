@@ -275,7 +275,15 @@ const LAYER_RULES = [
 ];
 
 export default defineConfig([
-  globalIgnores(['**/dist/', '**/coverage/', '**/node_modules/']),
+  globalIgnores([
+    '**/dist/',
+    '**/coverage/',
+    '**/node_modules/',
+    'apps/order-service/build/',
+    'apps/order-service/.gradle/',
+    'apps/order-service/bin/',
+    'apps/order-service/out/',
+  ]),
 
   {
     linterOptions: {
