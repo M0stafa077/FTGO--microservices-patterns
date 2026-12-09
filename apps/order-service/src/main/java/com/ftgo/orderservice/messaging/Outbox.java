@@ -32,7 +32,7 @@ public class Outbox {
   private final Clock clock;
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void append(OutgoingMessage message) {
+  public UUID append(OutgoingMessage message) {
     JsonNode payload = jsonMapper.valueToTree(message.payload());
     schemas.validate(message.type(), payload);
 
@@ -59,6 +59,7 @@ public class Outbox {
         createdAt
       )
     );
+    return messageId;
   }
 
   private static String correlationIdOr(UUID messageId) {

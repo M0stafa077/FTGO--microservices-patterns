@@ -1,6 +1,7 @@
 package com.ftgo.orderservice.messaging;
 
 import java.time.Clock;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +16,10 @@ class EffectivelyOnce {
   private final Clock clock;
 
   @Transactional
-  public void process(IncomingMessage<?> message, Runnable work) {
+  public void process(UUID messageId, Runnable work) {
     int inserted = processedMessageRepository.markProcessed(
       CONSUMER_GROUP,
-      message.messageId(),
+      messageId,
       clock.instant()
     );
     if (inserted == 0) {

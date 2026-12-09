@@ -12,6 +12,7 @@ import java.io.InputStream;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
@@ -23,15 +24,33 @@ public class ContractSchemas {
   private static final String PAYLOAD_INVALID = "The message payload is not valid.";
   private static final String ENVELOPE_INVALID = "The message envelope is not valid.";
   private static final String EVENT_HEADERS_LOCATION = "messaging/EventHeaders.json";
+  private static final String REPLY_HEADERS_LOCATION = "messaging/ReplyHeaders.json";
+  private static final String REPLIES_FOLDER = "replies/";
+  private static final String FAILURE_REPLY = "FailureReply";
 
   private static final List<String> SCHEMA_PATHS = List.of(
+    "commands/Authorize",
+    "commands/CancelCreateTicket",
+    "commands/ConfirmCreateTicket",
+    "commands/CreateTicket",
+    "commands/ValidateOrderByConsumer",
+    "events/OrderAuthorized",
     "events/OrderCreated",
+    "events/OrderRejected",
     "events/RestaurantCreated",
-    "events/RestaurantMenuRevised"
+    "events/RestaurantMenuRevised",
+    "replies/AuthorizeReply",
+    "replies/CancelCreateTicketReply",
+    "replies/ConfirmCreateTicketReply",
+    "replies/CreateTicketReply",
+    "replies/FailureReply",
+    "replies/ValidateOrderByConsumerReply"
   );
 
   private final Map<String, Schema> schemasByType;
+  private final Set<String> replyTypes;
   private final Schema eventHeaders;
+  private final Schema replyHeaders;
 
   ContractSchemas() {
     SchemaRegistry registry = schemaRegistry();
@@ -41,11 +60,29 @@ public class ContractSchemas {
       )
     );
 
+    this.replyTypes = SCHEMA_PATHS.stream()
+      .filter(path -> path.startsWith(REPLIES_FOLDER))
+      .map(ContractSchemas::typeOf)
+      .filter(type -> !type.equals(FAILURE_REPLY))
+      .collect(Collectors.toUnmodifiableSet());
     this.eventHeaders = load(registry, EVENT_HEADERS_LOCATION);
+    this.replyHeaders = load(registry, REPLY_HEADERS_LOCATION);
   }
 
   public void validateEventHeaders(JsonNode headers) {
     check(eventHeaders, headers, ENVELOPE_INVALID);
+  }
+
+  public void validateReplyHeaders(JsonNode headers) {
+    check(replyHeaders, headers, ENVELOPE_INVALID);
+  }
+
+  public void validateReply(String type, ReplyOutcome outcome, JsonNode payload) {
+    if (!replyTypes.contains(type)) {
+      throw new InvalidMessageException("The reply type " + type + " is not known.");
+    }
+
+    validate(outcome == ReplyOutcome.FAILURE ? FAILURE_REPLY : type, payload);
   }
 
   public void validate(String type, JsonNode payload) {

@@ -6,7 +6,9 @@ import io.micrometer.tracing.Tracer;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -39,17 +41,30 @@ public class MessageDispatcher {
     handle(record, handler.get());
   }
 
+  public void dispatchReply(
+    ConsumerRecord<String, String> record,
+    Consumer<IncomingReply> receiver
+  ) {
+    IncomingReply reply = decoder.decodeReply(record);
+    process(reply.messageId(), reply.correlationId(), () -> receiver.accept(reply));
+  }
+
   private <T> void handle(ConsumerRecord<String, String> record, MessageHandler<T> handler) {
     IncomingMessage<T> message = decoder.decode(record, handler.payloadType());
+    process(message.messageId(), message.correlationId(), () ->
+      handler.work().accept(message.payload())
+    );
+  }
 
+  private void process(UUID messageId, String correlationId, Runnable work) {
     Span span = tracer.currentSpan();
     if (span != null) {
-      span.tag(CorrelationIdFilter.SPAN_TAG, message.correlationId());
+      span.tag(CorrelationIdFilter.SPAN_TAG, correlationId);
     }
 
-    MDC.put(CorrelationIdFilter.MDC_KEY, message.correlationId());
+    MDC.put(CorrelationIdFilter.MDC_KEY, correlationId);
     try {
-      effectivelyOnce.process(message, () -> handler.work().accept(message.payload()));
+      effectivelyOnce.process(messageId, work);
     } finally {
       MDC.remove(CorrelationIdFilter.MDC_KEY);
     }

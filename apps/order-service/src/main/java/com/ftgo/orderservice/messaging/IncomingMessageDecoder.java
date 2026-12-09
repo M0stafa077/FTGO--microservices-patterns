@@ -52,6 +52,28 @@ class IncomingMessageDecoder {
     );
   }
 
+  IncomingReply decodeReply(ConsumerRecord<String, String> record) {
+    Map<String, String> headers = knownHeadersOf(record.headers());
+    schemas.validateReplyHeaders(jsonMapper.valueToTree(headers));
+
+    String type = headerOf(headers, HeaderName.TYPE);
+    ReplyOutcome outcome = ReplyOutcome.valueOf(headerOf(headers, HeaderName.OUTCOME));
+    JsonNode payload = parse(record.value());
+
+    schemas.validateReply(type, outcome, payload);
+
+    return new IncomingReply(
+      UUID.fromString(headerOf(headers, HeaderName.MESSAGE_ID)),
+      type,
+      headerOf(headers, HeaderName.CORRELATION_ID),
+      headerOf(headers, HeaderName.SAGA_TYPE),
+      UUID.fromString(headerOf(headers, HeaderName.SAGA_ID)),
+      UUID.fromString(headerOf(headers, HeaderName.IN_REPLY_TO)),
+      outcome,
+      payload
+    );
+  }
+
   private static Map<String, String> knownHeadersOf(Headers headers) {
     Map<String, String> known = new LinkedHashMap<>();
     for (HeaderName name : HeaderName.values()) {

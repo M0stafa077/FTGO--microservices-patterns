@@ -119,6 +119,24 @@ public class Order extends AbstractAggregateRoot<Order> {
     return consumerId.equals(consumer);
   }
 
+  public void approve(Instant now) {
+    move(OrderState.APPROVAL_PENDING, OrderState.APPROVED, now);
+    registerEvent(new OrderApproved(this));
+  }
+
+  public void reject(Instant now) {
+    move(OrderState.APPROVAL_PENDING, OrderState.REJECTED, now);
+    registerEvent(new OrderRejected(this));
+  }
+
+  private void move(OrderState source, OrderState target, Instant now) {
+    if (state != source) {
+      throw new IllegalStateTransitionException(id, state, target);
+    }
+    state = target;
+    updatedAt = now.truncatedTo(ChronoUnit.MILLIS);
+  }
+
   private void addLineItems(Restaurant restaurant, List<RequestedLineItem> requestedLineItems) {
     for (RequestedLineItem requested : requestedLineItems) {
       MenuItem menuItem = restaurant

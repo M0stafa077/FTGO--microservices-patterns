@@ -1,6 +1,7 @@
 package com.ftgo.orderservice.messaging;
 
 import java.util.Map;
+import java.util.UUID;
 
 public record OutgoingMessage(
   String topic,
@@ -27,5 +28,24 @@ public record OutgoingMessage(
       aggregateId
     );
     return new OutgoingMessage(topic, aggregateId, type, headers, payload);
+  }
+
+  public static OutgoingMessage command(
+    String topic,
+    String type,
+    String sagaType,
+    UUID sagaId,
+    String replyTo,
+    Object payload
+  ) {
+    Map<String, String> headers = Map.of(
+      HeaderName.SAGA_TYPE.getValue(),
+      sagaType,
+      HeaderName.SAGA_ID.getValue(),
+      sagaId.toString(),
+      HeaderName.REPLY_TO.getValue(),
+      replyTo
+    );
+    return new OutgoingMessage(topic, sagaId.toString(), type, headers, payload);
   }
 }
