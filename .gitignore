@@ -9,3 +9,5 @@ coverage/
 .DS_Store
 .idea/
 docs/
+apps/order-service/build/
+apps/order-service/.gradle/

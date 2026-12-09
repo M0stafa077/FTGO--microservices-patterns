@@ -3,3 +3,8 @@ dist
 coverage
 docs
 *.md
+apps/order-service/build
+apps/order-service/.gradle
+libs/contracts/json-schema
+apps/order-service/bin
+apps/order-service/out

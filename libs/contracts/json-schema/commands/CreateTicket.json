@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ftgo:contracts:commands:CreateTicket",
+  "title": "CreateTicket",
+  "type": "object",
+  "required": [
+    "orderId",
+    "consumerId",
+    "restaurantId",
+    "ticketDetails"
+  ],
+  "properties": {
+    "orderId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "consumerId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "restaurantId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "ticketDetails": {
+      "type": "object",
+      "required": [
+        "lineItems"
+      ],
+      "properties": {
+        "lineItems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "menuItemId",
+              "name",
+              "quantity"
+            ],
+            "properties": {
+              "menuItemId": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]{1,64}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "quantity": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 50
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

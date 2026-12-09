@@ -17,7 +17,7 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "build": "tsc -b",
+    "build": "tsc -b && node scripts/export-contract-schemas.mjs",
     "typecheck": "tsc -b",
     "keys:generate": "node scripts/generate-signing-key.mjs"
   },

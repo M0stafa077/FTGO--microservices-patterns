@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ftgo:contracts:events:TicketAccepted",
+  "title": "TicketAccepted",
+  "type": "object",
+  "required": [
+    "ticketId",
+    "readyBy"
+  ],
+  "properties": {
+    "ticketId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "readyBy": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 40
+    }
+  },
+  "additionalProperties": false
+}
