@@ -1,6 +1,6 @@
 # Order Service (Java) — Engineering Standards
 
-This is the FTGO Order Service, rebuilt in Java 21 and Spring Boot 4.2. It replaces the TypeScript service in `apps/order-service-ts`. The plan is `docs/order-service-java/plans/order-service-java.md`.
+This is the FTGO Order Service, rebuilt in Java 21 and Spring Boot 4.2. It replaced the TypeScript Order Service, which phase 12.8 removed. The plan is `docs/order-service-java/plans/order-service-java.md`.
 
 It is a standard Spring Boot application. Follow common Java and Spring practice, not the shape of the TypeScript services.
 
@@ -17,11 +17,9 @@ Claude Code also loads the root `CLAUDE.md`. Its sections 1 to 13 do not apply h
 
 The other services, the API Gateway, and the Order History Service must not notice the change from TypeScript to Java. Section 1.3 of the plan lists what must stay exactly the same: HTTP, Kafka topics, headers, keys, payloads, consumer groups, dead-letter topics, database tables, environment variable names, and health endpoints.
 
-The TypeScript service is the reference for every detail. Its behavior is recorded in `docs/order-service-java/fixtures/`. Compare every change that touches HTTP, Kafka, or the database with these fixtures.
+The fixtures in `docs/order-service-java/fixtures/` record how the TypeScript service behaved. They stay the reference for every detail. Compare every change that touches HTTP, Kafka, or the database with them.
 
 Message payloads are defined in `libs/contracts` as TypeBox schemas. `pnpm build` exports them as JSON Schema files to `libs/contracts/json-schema/`. Describe each payload with a Java record, and validate it against its JSON Schema file. Never change a contract from the Java side.
-
-Never run this service and the TypeScript service at the same time (plan, section 1.2).
 
 ## Build
 
@@ -75,7 +73,7 @@ Package by feature under `com.ftgo.orderservice`:
 - A request that changes an existing aggregate saves it with `saveAndFlush`, and turns `OptimisticLockingFailureException` into a `ConflictException`, such as `OrderChangedConcurrentlyException` (409 `aggregate.concurrent_modification`). The flush runs the version check inside the method, before `save` publishes the domain events, so a stale change starts no saga. A method that a saga step calls keeps `save`: the error handler retries the message after a version conflict.
 - NullAway checks that the Lombok no-argument constructor of an entity or embeddable initializes every non-null field. It skips the check in a class where a field has a JPA annotation. So an `@Embeddable` such as `Address` marks its required fields `@Column(nullable = false)`.
 - Flyway owns the schema. Hibernate only validates it (`ddl-auto=validate`), and `open-in-view` is off.
-- Flyway makes `V1` the baseline on an existing `order_db`. A database that Flyway created has no Kysely history, so the TypeScript `migrate` fails on it. While `apps/order-service-ts` exists, create a new `order_db` with the TypeScript `migrate`.
+- Flyway creates the schema on a new `order_db`. On an `order_db` that the TypeScript migrations created, `V1` is the baseline, and `V3` drops their history tables `kysely_migration` and `kysely_migration_lock`.
 - Money is an integer amount in minor units (cents) plus a currency. Never a `double`. `Money` maps `amount` as an `int` and `currency` as `character(3)` (`@JdbcTypeCode(SqlTypes.CHAR)`), because the columns have those types. The owning class names the columns with `@AttributeOverride`, for example `price_amount` and `price_currency`.
 - Time comes from the injected `java.time.Clock`. Never call `Instant.now()` without it.
 

@@ -1,8 +1,8 @@
 # FTGO
 
-FTGO ("Food To Go") is a food delivery system built as NestJS microservices. Consumers order food from local restaurants, restaurants prepare it, and couriers deliver it.
+FTGO ("Food To Go") is a food delivery system built as microservices: six NestJS services, a NestJS API Gateway, and an Order Service in Java with Spring Boot. Consumers order food from local restaurants, restaurants prepare it, and couriers deliver it.
 
-It rebuilds the example application from _Microservices Patterns_ by Chris Richardson (Manning). The book's reference code is Java and Spring Boot. This project rebuilds it in TypeScript, with every service in NestJS, and puts the patterns from the book into working, production-style code.
+It rebuilds the example application from _Microservices Patterns_ by Chris Richardson (Manning). The book's reference code is Java and Spring Boot. This project rebuilds it in TypeScript with NestJS, and the Order Service in Java with Spring Boot. It puts the patterns from the book into working, production-style code.
 
 ## What this project shows
 
@@ -236,13 +236,15 @@ flowchart LR
 - **Services** load an aggregate, call one of its methods, and save it in one transaction. They depend only on interfaces.
 - **Aggregates and value objects** hold the business rules. They import no framework or driver code.
 - **Outbound adapters** (Postgres, Argon2, JWT, the outbox) implement those interfaces, and the Nest module binds them.
+- **One contract, two stacks.** The Order Service was rebuilt in Java and Spring Boot. It keeps the HTTP API, the messages, the topics, and the database of the TypeScript service it replaced, so no other service changed.
 
 ## Tech stack
 
 - **Runtime:** Node.js 24, TypeScript (strict), ESM only
-- **Framework:** NestJS
+- **Framework:** NestJS, except the Order Service
+- **Order Service:** Java 21, Spring Boot 4.2, Gradle, Spring Data JPA, Flyway, Spring Kafka
 - **Messaging:** Apache Kafka 4 (KRaft mode), with the Confluent client `@confluentinc/kafka-javascript`
-- **Storage:** PostgreSQL 17, one database and one role per service, with Kysely as the typed query builder
+- **Storage:** PostgreSQL 17, one database and one role per service, with Kysely as the typed query builder (JPA in the Order Service)
 - **Validation:** TypeBox for HTTP bodies, messages, and environment variables
 - **Auth:** Argon2id password hashes, EdDSA access tokens, rotating refresh tokens with reuse detection
 - **Errors:** RFC 9457 Problem Details responses, with a stable error `code`
@@ -257,7 +259,7 @@ apps/
   api-gateway/
   consumer-service/
   restaurant-service/
-  order-service-ts/
+  order-service/      Java and Spring Boot, built with Gradle
   kitchen-service/
   delivery-service/
   accounting-service/
@@ -277,7 +279,7 @@ Services share code only through `libs/*`. A service never imports code from ano
 
 ## Getting started
 
-You need Node.js 24 or later, pnpm, and Docker.
+You need Node.js 24 or later, pnpm, Java 21, and Docker.
 
 ```sh
 pnpm install
@@ -286,7 +288,14 @@ pnpm keys:generate >> .env      # the key the Consumer Service signs access toke
 pnpm infra:up                   # Postgres, Kafka, Kafka UI, Jaeger
 pnpm build
 pnpm -r run migrate             # create the tables in each service database
-pnpm -r --parallel run dev:run  # start the seven services and the gateway
+pnpm -r --parallel run dev:run  # start the six NestJS services and the gateway
+```
+
+In a second terminal, start the Order Service. Flyway creates its tables when it starts:
+
+```sh
+cd apps/order-service
+./gradlew bootRun
 ```
 
 Each service reads its settings from `.env` at startup and refuses to start when a value is missing or invalid.
@@ -359,6 +368,8 @@ pnpm typecheck
 pnpm lint
 pnpm format:check
 ```
+
+The Java Order Service has its own standards in [`apps/order-service/CLAUDE.md`](apps/order-service/CLAUDE.md). Check it with `./gradlew build` in `apps/order-service`. It compiles with NullAway and Error Prone, and checks the format.
 
 ## Roadmap
 
