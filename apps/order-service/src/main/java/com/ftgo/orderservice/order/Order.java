@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -108,11 +109,7 @@ public class Order extends AbstractAggregateRoot<Order> {
   }
 
   public Money total() {
-    return lineItems
-      .stream()
-      .map(OrderLineItem::total)
-      .reduce(Money::add)
-      .orElseThrow(() -> new IllegalStateException("An order has at least one line item"));
+    return sum(lineItems.stream().map(OrderLineItem::total));
   }
 
   public boolean isPlacedBy(UUID consumer) {
@@ -127,6 +124,64 @@ public class Order extends AbstractAggregateRoot<Order> {
   public void reject(Instant now) {
     move(OrderState.APPROVAL_PENDING, OrderState.REJECTED, now);
     registerEvent(new OrderRejected(this));
+  }
+
+  public void cancel(Instant now) {
+    move(OrderState.APPROVED, OrderState.CANCEL_PENDING, now);
+    registerEvent(new OrderCancellationRequested(this));
+  }
+
+  public void undoCancel(Instant now) {
+    move(OrderState.CANCEL_PENDING, OrderState.APPROVED, now);
+  }
+
+  public void confirmCancel(Instant now) {
+    move(OrderState.CANCEL_PENDING, OrderState.CANCELLED, now);
+    registerEvent(new OrderCancelled(this));
+  }
+
+  public void revise(List<RequestedLineItem> revisions, Instant now) {
+    verifyRevisions(revisions);
+    Money revisedTotal = sum(lineItems.stream().map(lineItem -> lineItem.totalAfter(revisions)));
+    move(OrderState.APPROVED, OrderState.REVISION_PENDING, now);
+    registerEvent(new OrderRevisionProposed(this, List.copyOf(revisions), revisedTotal));
+  }
+
+  public void undoRevision(Instant now) {
+    move(OrderState.REVISION_PENDING, OrderState.APPROVED, now);
+  }
+
+  public void confirmRevision(List<RequestedLineItem> revisions, Instant now) {
+    verifyRevisions(revisions);
+    move(OrderState.REVISION_PENDING, OrderState.APPROVED, now);
+    for (RequestedLineItem revision : revisions) {
+      lineItemFor(revision.menuItemId()).changeQuantity(revision.quantity());
+    }
+    registerEvent(new OrderRevised(this));
+  }
+
+  private void verifyRevisions(List<RequestedLineItem> revisions) {
+    verifyUnique(revisions.stream().map(RequestedLineItem::menuItemId).toList());
+    for (RequestedLineItem revision : revisions) {
+      lineItemFor(revision.menuItemId());
+    }
+    for (RequestedLineItem revision : revisions) {
+      OrderLineItem.checkQuantity(revision.quantity());
+    }
+  }
+
+  private OrderLineItem lineItemFor(String menuItemId) {
+    return lineItems
+      .stream()
+      .filter(lineItem -> lineItem.getMenuItemId().equals(menuItemId))
+      .findFirst()
+      .orElseThrow(() -> new UnknownLineItemException(menuItemId));
+  }
+
+  private static Money sum(Stream<Money> amounts) {
+    return amounts
+      .reduce(Money::add)
+      .orElseThrow(() -> new IllegalStateException("An order has at least one line item"));
   }
 
   private void move(OrderState source, OrderState target, Instant now) {
@@ -151,14 +206,14 @@ public class Order extends AbstractAggregateRoot<Order> {
         List.of()
       );
     }
-    verifyUniqueMenuItems();
+    verifyUnique(lineItems.stream().map(OrderLineItem::getMenuItemId).toList());
   }
 
-  private void verifyUniqueMenuItems() {
+  private static void verifyUnique(List<String> menuItemIds) {
     Set<String> seen = new HashSet<>();
-    for (OrderLineItem lineItem : lineItems) {
-      if (!seen.add(lineItem.getMenuItemId())) {
-        throw new DuplicateLineItemException(lineItem.getMenuItemId());
+    for (String menuItemId : menuItemIds) {
+      if (!seen.add(menuItemId)) {
+        throw new DuplicateLineItemException(menuItemId);
       }
     }
   }

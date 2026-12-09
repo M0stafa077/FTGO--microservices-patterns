@@ -1,0 +1,6 @@
+package com.ftgo.orderservice.saga;
+
+import com.ftgo.orderservice.saga.command.Amount;
+import java.util.UUID;
+
+record CancelOrderSagaData(UUID orderId, UUID consumerId, Amount orderTotal) {}

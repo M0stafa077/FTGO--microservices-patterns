@@ -9,6 +9,8 @@ import com.ftgo.orderservice.order.event.LineItem;
 import com.ftgo.orderservice.order.event.OrderCreated;
 import com.ftgo.orderservice.order.event.OrderDetails;
 import com.ftgo.orderservice.order.event.OrderReference;
+import com.ftgo.orderservice.order.event.RevisedOrder;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.Ordered;
@@ -23,6 +25,8 @@ class OrderEventPublisher {
   private static final String ORDER_CREATED = "OrderCreated";
   private static final String ORDER_AUTHORIZED = "OrderAuthorized";
   private static final String ORDER_REJECTED = "OrderRejected";
+  private static final String ORDER_CANCELLED = "OrderCancelled";
+  private static final String ORDER_REVISED = "OrderRevised";
 
   private final Outbox outbox;
 
@@ -51,6 +55,25 @@ class OrderEventPublisher {
     appendReference(ORDER_REJECTED, event.order());
   }
 
+  @EventListener
+  void on(OrderCancelled event) {
+    appendReference(ORDER_CANCELLED, event.order());
+  }
+
+  @EventListener
+  void on(OrderRevised event) {
+    Order order = event.order();
+    outbox.append(
+      OutgoingMessage.event(
+        TOPIC,
+        ORDER_REVISED,
+        AGGREGATE_TYPE,
+        order.getId().toString(),
+        revisedOrderOf(order)
+      )
+    );
+  }
+
   private void appendReference(String type, Order order) {
     outbox.append(
       OutgoingMessage.event(
@@ -67,7 +90,7 @@ class OrderEventPublisher {
     OrderDetails details = new OrderDetails(
       order.getConsumerId(),
       order.getRestaurantId(),
-      order.getLineItems().stream().map(OrderEventPublisher::lineItemOf).toList(),
+      lineItemsOf(order),
       amountOf(order.total())
     );
     return new OrderCreated(
@@ -76,6 +99,14 @@ class OrderEventPublisher {
       deliveryAddressOf(order.getDeliveryInformation().getAddress()),
       order.getRestaurantName()
     );
+  }
+
+  private static RevisedOrder revisedOrderOf(Order order) {
+    return new RevisedOrder(order.getId(), lineItemsOf(order), amountOf(order.total()));
+  }
+
+  private static List<LineItem> lineItemsOf(Order order) {
+    return order.getLineItems().stream().map(OrderEventPublisher::lineItemOf).toList();
   }
 
   private static LineItem lineItemOf(OrderLineItem lineItem) {

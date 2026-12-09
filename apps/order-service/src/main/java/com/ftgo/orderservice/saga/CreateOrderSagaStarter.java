@@ -1,6 +1,5 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.money.Money;
 import com.ftgo.orderservice.order.Order;
 import com.ftgo.orderservice.order.OrderLineItem;
 import com.ftgo.orderservice.order.OrderPlaced;
@@ -34,16 +33,12 @@ class CreateOrderSagaStarter {
       order.getConsumerId(),
       order.getRestaurantId(),
       ticketDetails,
-      amountOf(order.total()),
+      Amount.of(order.total()),
       null
     );
   }
 
   private static TicketLineItem ticketLineItemOf(OrderLineItem lineItem) {
     return new TicketLineItem(lineItem.getMenuItemId(), lineItem.getName(), lineItem.getQuantity());
-  }
-
-  private static Amount amountOf(Money money) {
-    return new Amount(money.getAmount(), money.getCurrency());
   }
 }

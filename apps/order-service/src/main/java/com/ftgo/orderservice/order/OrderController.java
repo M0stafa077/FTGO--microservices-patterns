@@ -4,6 +4,7 @@ import com.ftgo.orderservice.order.dto.AddressRequest;
 import com.ftgo.orderservice.order.dto.LineItemRequest;
 import com.ftgo.orderservice.order.dto.OrderResponse;
 import com.ftgo.orderservice.order.dto.PlaceOrderRequest;
+import com.ftgo.orderservice.order.dto.ReviseOrderRequest;
 import com.ftgo.orderservice.security.Caller;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -49,6 +50,22 @@ class OrderController {
   @GetMapping("/{orderId}")
   OrderResponse getOrder(@AuthenticationPrincipal Jwt token, @PathVariable UUID orderId) {
     return OrderResponse.of(orderService.getOrder(orderId, Caller.of(token)));
+  }
+
+  @PostMapping("/{orderId}/cancel")
+  OrderResponse cancelOrder(@AuthenticationPrincipal Jwt token, @PathVariable UUID orderId) {
+    return OrderResponse.of(orderService.cancelOrder(orderId, Caller.of(token)));
+  }
+
+  @PostMapping("/{orderId}/revise")
+  OrderResponse reviseOrder(
+    @AuthenticationPrincipal Jwt token,
+    @PathVariable UUID orderId,
+    @Valid @RequestBody ReviseOrderRequest request
+  ) {
+    return OrderResponse.of(
+      orderService.reviseOrder(orderId, Caller.of(token), requestedLineItemsOf(request.lineItems()))
+    );
   }
 
   private static Address addressOf(AddressRequest address) {

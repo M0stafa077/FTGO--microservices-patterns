@@ -57,6 +57,11 @@ public class OrderLineItem {
   }
 
   static OrderLineItem of(Order order, int position, MenuItem menuItem, int quantity) {
+    checkQuantity(quantity);
+    return new OrderLineItem(order, position, menuItem, quantity);
+  }
+
+  static void checkQuantity(int quantity) {
     if (quantity < 1 || quantity > MAX_QUANTITY) {
       throw new InvalidInputException(
         "order.invalid_quantity",
@@ -64,7 +69,6 @@ public class OrderLineItem {
         List.of()
       );
     }
-    return new OrderLineItem(order, position, menuItem, quantity);
   }
 
   public String getMenuItemId() {
@@ -73,5 +77,23 @@ public class OrderLineItem {
 
   public Money total() {
     return price.multiply(quantity);
+  }
+
+  Money totalAfter(List<RequestedLineItem> revisions) {
+    return price.multiply(quantityAfter(revisions));
+  }
+
+  void changeQuantity(int newQuantity) {
+    checkQuantity(newQuantity);
+    this.quantity = newQuantity;
+  }
+
+  private int quantityAfter(List<RequestedLineItem> revisions) {
+    return revisions
+      .stream()
+      .filter(revision -> revision.menuItemId().equals(getMenuItemId()))
+      .mapToInt(RequestedLineItem::quantity)
+      .findFirst()
+      .orElse(quantity);
   }
 }
