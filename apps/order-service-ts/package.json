@@ -1,5 +1,5 @@
 {
-  "name": "@ftgo/order-service",
+  "name": "@ftgo/order-service-ts",
   "version": "0.0.0",
   "private": true,
   "type": "module",

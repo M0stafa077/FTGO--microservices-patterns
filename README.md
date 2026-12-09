@@ -257,7 +257,7 @@ apps/
   api-gateway/
   consumer-service/
   restaurant-service/
-  order-service/
+  order-service-ts/
   kitchen-service/
   delivery-service/
   accounting-service/

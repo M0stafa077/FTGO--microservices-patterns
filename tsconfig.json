@@ -20,7 +20,7 @@
       "path": "apps/restaurant-service"
     },
     {
-      "path": "apps/order-service"
+      "path": "apps/order-service-ts"
     },
     {
       "path": "apps/kitchen-service"

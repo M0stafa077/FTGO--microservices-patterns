@@ -542,7 +542,7 @@ importers:
         specifier: ^13.2.0
         version: 13.2.0
 
-  apps/order-service:
+  apps/order-service-ts:
     dependencies:
       '@ftgo/common':
         specifier: workspace:*
