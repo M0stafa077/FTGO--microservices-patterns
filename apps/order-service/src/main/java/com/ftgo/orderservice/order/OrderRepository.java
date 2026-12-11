@@ -1,5 +1,6 @@
 package com.ftgo.orderservice.order;
 
+import com.ftgo.orderservice.order.entities.Order;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;

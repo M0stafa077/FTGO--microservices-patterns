@@ -1,7 +1,7 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.order.Order;
-import com.ftgo.orderservice.order.OrderCancellationRequested;
+import com.ftgo.orderservice.order.domainevents.OrderCancellationRequested;
+import com.ftgo.orderservice.order.entities.Order;
 import com.ftgo.orderservice.saga.command.Amount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;

@@ -35,7 +35,7 @@ Gradle builds this service on its own. It has no `package.json`, and the root pn
 
 Package by feature under `com.ftgo.orderservice`:
 
-- `order`: `Order`, `OrderLineItem`, `OrderState`, `OrderRepository`, `OrderService`, `OrderController`, and `dto/`.
+- `order`: `OrderState`, `OrderRepository`, `OrderService`, `OrderController`, `entities/` (`Order`, `OrderLineItem`, and the embeddables), `dtos/`, `exceptions/`, and `domainevents/`.
 - `restaurant`: the restaurant replica, with `Restaurant`, `MenuItem`, `RestaurantRepository`, `RestaurantService`, and the event listener.
 - `saga`: the saga orchestrator, `CreateOrderSaga`, `CancelOrderSaga`, and `ReviseOrderSaga`. `saga/command` holds the command payload records, and `saga/reply` the reply payload records.
 - `messaging`: the outbox and its relay, receiving (decoder, dispatcher, duplicate check), failure handling and dead letters, the contract schemas, the retention cleanup, and the messaging health indicator.

@@ -1,7 +1,21 @@
-package com.ftgo.orderservice.order;
+package com.ftgo.orderservice.order.entities;
 
 import com.ftgo.orderservice.exception.InvalidInputException;
 import com.ftgo.orderservice.money.Money;
+import com.ftgo.orderservice.order.OrderState;
+import com.ftgo.orderservice.order.RequestedLineItem;
+import com.ftgo.orderservice.order.domainevents.OrderApproved;
+import com.ftgo.orderservice.order.domainevents.OrderCancellationRequested;
+import com.ftgo.orderservice.order.domainevents.OrderCancelled;
+import com.ftgo.orderservice.order.domainevents.OrderPlaced;
+import com.ftgo.orderservice.order.domainevents.OrderRejected;
+import com.ftgo.orderservice.order.domainevents.OrderRevised;
+import com.ftgo.orderservice.order.domainevents.OrderRevisionProposed;
+import com.ftgo.orderservice.order.exceptions.DeliveryTimeInPastException;
+import com.ftgo.orderservice.order.exceptions.DuplicateLineItemException;
+import com.ftgo.orderservice.order.exceptions.IllegalStateTransitionException;
+import com.ftgo.orderservice.order.exceptions.UnknownLineItemException;
+import com.ftgo.orderservice.order.exceptions.UnknownMenuItemException;
 import com.ftgo.orderservice.restaurant.MenuItem;
 import com.ftgo.orderservice.restaurant.Restaurant;
 import jakarta.persistence.AttributeOverride;

@@ -1,7 +1,7 @@
-package com.ftgo.orderservice.order.dto;
+package com.ftgo.orderservice.order.dtos;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
-import com.ftgo.orderservice.order.Address;
+import com.ftgo.orderservice.order.entities.Address;
 import org.jspecify.annotations.Nullable;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)

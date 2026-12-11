@@ -1,7 +1,7 @@
-package com.ftgo.orderservice.order.dto;
+package com.ftgo.orderservice.order.dtos;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import com.ftgo.orderservice.order.Order;
+import com.ftgo.orderservice.order.entities.Order;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;

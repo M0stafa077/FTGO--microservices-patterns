@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.order;
+package com.ftgo.orderservice.order.entities;
 
 import com.ftgo.orderservice.exception.InvalidInputException;
 import jakarta.persistence.Column;

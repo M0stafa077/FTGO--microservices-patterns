@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.order;
+package com.ftgo.orderservice.order.exceptions;
 
 import com.ftgo.orderservice.exception.RuleViolationException;
 import java.util.UUID;

@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.order.dto;
+package com.ftgo.orderservice.order.dtos;
 
 import com.ftgo.orderservice.money.Money;
 

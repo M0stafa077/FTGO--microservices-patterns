@@ -1,10 +1,13 @@
 package com.ftgo.orderservice.order;
 
-import com.ftgo.orderservice.order.dto.AddressRequest;
-import com.ftgo.orderservice.order.dto.LineItemRequest;
-import com.ftgo.orderservice.order.dto.OrderResponse;
-import com.ftgo.orderservice.order.dto.PlaceOrderRequest;
-import com.ftgo.orderservice.order.dto.ReviseOrderRequest;
+import com.ftgo.orderservice.order.dtos.AddressRequest;
+import com.ftgo.orderservice.order.dtos.LineItemRequest;
+import com.ftgo.orderservice.order.dtos.OrderResponse;
+import com.ftgo.orderservice.order.dtos.PlaceOrderRequest;
+import com.ftgo.orderservice.order.dtos.ReviseOrderRequest;
+import com.ftgo.orderservice.order.entities.Address;
+import com.ftgo.orderservice.order.entities.DeliveryInformation;
+import com.ftgo.orderservice.order.entities.Order;
 import com.ftgo.orderservice.security.Caller;
 import jakarta.validation.Valid;
 import java.net.URI;

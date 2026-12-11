@@ -1,6 +1,7 @@
-package com.ftgo.orderservice.order;
+package com.ftgo.orderservice.order.exceptions;
 
 import com.ftgo.orderservice.exception.RuleViolationException;
+import com.ftgo.orderservice.order.OrderState;
 import java.util.UUID;
 
 public class IllegalStateTransitionException extends RuleViolationException {

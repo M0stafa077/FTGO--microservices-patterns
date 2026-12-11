@@ -1,8 +1,8 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.order.Order;
-import com.ftgo.orderservice.order.OrderLineItem;
-import com.ftgo.orderservice.order.OrderPlaced;
+import com.ftgo.orderservice.order.domainevents.OrderPlaced;
+import com.ftgo.orderservice.order.entities.Order;
+import com.ftgo.orderservice.order.entities.OrderLineItem;
 import com.ftgo.orderservice.saga.command.Amount;
 import com.ftgo.orderservice.saga.command.TicketDetails;
 import com.ftgo.orderservice.saga.command.TicketLineItem;

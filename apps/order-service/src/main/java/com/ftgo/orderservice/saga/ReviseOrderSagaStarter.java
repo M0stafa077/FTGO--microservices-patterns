@@ -1,7 +1,7 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.order.Order;
-import com.ftgo.orderservice.order.OrderRevisionProposed;
+import com.ftgo.orderservice.order.domainevents.OrderRevisionProposed;
+import com.ftgo.orderservice.order.entities.Order;
 import com.ftgo.orderservice.saga.command.Amount;
 import com.ftgo.orderservice.saga.command.RevisedLineItem;
 import lombok.RequiredArgsConstructor;

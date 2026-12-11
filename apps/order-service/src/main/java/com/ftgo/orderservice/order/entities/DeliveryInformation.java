@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.order;
+package com.ftgo.orderservice.order.entities;
 
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Embedded;
