@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.saga;
+package com.ftgo.orderservice.saga.createorder;
 
 import com.ftgo.orderservice.saga.command.Amount;
 import com.ftgo.orderservice.saga.command.TicketDetails;

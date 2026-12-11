@@ -1,4 +1,4 @@
-package com.ftgo.orderservice.saga;
+package com.ftgo.orderservice.saga.cancelorder;
 
 import com.ftgo.orderservice.saga.command.Amount;
 import java.util.UUID;

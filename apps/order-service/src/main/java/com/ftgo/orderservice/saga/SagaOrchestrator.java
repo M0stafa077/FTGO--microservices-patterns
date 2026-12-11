@@ -11,7 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-class SagaOrchestrator {
+public class SagaOrchestrator {
 
   private final SagaInstanceRepository sagaInstanceRepository;
   private final SagaDefinitions definitions;

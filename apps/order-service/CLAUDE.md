@@ -37,7 +37,7 @@ Package by feature under `com.ftgo.orderservice`:
 
 - `order`: `OrderState`, `OrderRepository`, `OrderService`, `OrderController`, `entities/` (`Order`, `OrderLineItem`, and the embeddables), `dtos/`, `exceptions/`, and `domainevents/`.
 - `restaurant`: the restaurant replica, with `Restaurant`, `MenuItem`, `RestaurantRepository`, `RestaurantService`, and the event listener.
-- `saga`: the saga orchestrator, `CreateOrderSaga`, `CancelOrderSaga`, and `ReviseOrderSaga`. `saga/command` holds the command payload records, and `saga/reply` the reply payload records.
+- `saga`: the saga orchestrator and its public API (`SagaDefinition`, `SagaStep`, `ParticipantCommand`, `LocalAction`, `SagaOrchestrator.start`). Each saga has its own package with its definition, data, and starter: `saga/createorder`, `saga/cancelorder`, and `saga/reviseorder`. The engine internals (`SagaExecution`, `SagaInstance`) stay package-private. `saga/command` holds the command payload records, and `saga/reply` the reply payload records.
 - `messaging`: the outbox and its relay, receiving (decoder, dispatcher, duplicate check), failure handling and dead letters, the contract schemas, the retention cleanup, and the messaging health indicator.
 - `money`: `Money`, which `restaurant` and `order` share.
 - `config`, `security`, `exception`, and `observability`: the cross-cutting parts. `observability` holds the correlation id filter and the tracing setup.
