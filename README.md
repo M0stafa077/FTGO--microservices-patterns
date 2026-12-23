@@ -262,7 +262,7 @@ apps/
   order-service/      Java and Spring Boot, built with Gradle
   kitchen-service/
   delivery-service/
-  accounting-service/
+  accounting-service-ts/  moving to Java and Spring Boot
   order-history-service/
 libs/
   common/      errors, value objects (Money, Address), config, logging, tracing
