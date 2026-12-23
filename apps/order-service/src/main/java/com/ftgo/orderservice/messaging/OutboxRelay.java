@@ -87,17 +87,14 @@ public class OutboxRelay {
 
     Instant publishedAt = clock.instant();
     outboxMessageRepository.markPublished(
-      batch.stream().map(OutboxMessage::getMessageId).toList(),
+      batch.stream().map(OutboxMessage::messageId).toList(),
       publishedAt
     );
 
     log
       .atInfo()
       .addKeyValue("published", batch.size())
-      .addKeyValue(
-        "lagMs",
-        Duration.between(batch.getFirst().getCreatedAt(), publishedAt).toMillis()
-      )
+      .addKeyValue("lagMs", Duration.between(batch.getFirst().createdAt(), publishedAt).toMillis())
       .log("Outbox messages published.");
     return batch.size();
   }
@@ -108,10 +105,10 @@ public class OutboxRelay {
       headers.add(name, value.getBytes(StandardCharsets.UTF_8))
     );
     return new ProducerRecord<>(
-      message.getTopic(),
+      message.topic(),
       null,
-      message.getPartitionKey(),
-      compact(message.getPayload()),
+      message.partitionKey(),
+      compact(message.payload()),
       headers
     );
   }
@@ -129,14 +126,14 @@ public class OutboxRelay {
   }
 
   private Map<String, String> headersOf(OutboxMessage message) {
-    JsonNode stored = jsonMapper.readTree(message.getHeaders());
+    JsonNode stored = jsonMapper.readTree(message.headers());
     Map<String, String> headers = new LinkedHashMap<>();
     stored.properties().forEach(header -> {
       String name = header.getKey();
       JsonNode value = header.getValue();
       if (!isValidHeader(name, value)) {
         throw new IllegalStateException(
-          "The outbox message " + message.getMessageId() + " has an invalid header."
+          "The outbox message " + message.messageId() + " has an invalid header."
         );
       }
       headers.put(name, value.stringValue());

@@ -48,7 +48,7 @@ public class Outbox {
     headers.put(HeaderName.CORRELATION_ID.getValue(), correlationId);
     headers.putAll(tracing.created(message.topic(), message.type(), messageId, correlationId));
 
-    outboxMessageRepository.save(
+    outboxMessageRepository.insert(
       new OutboxMessage(
         messageId,
         message.topic(),
