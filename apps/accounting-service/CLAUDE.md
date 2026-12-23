@@ -1,6 +1,6 @@
 # Accounting Service (Java) — Engineering Standards
 
-This is the FTGO Accounting Service, being rebuilt in Java 21 and Spring Boot 4.2. The TypeScript service in `apps/accounting-service-ts` is the reference until the rewrite ends. The plan is `docs/accounting-service-java/plans/accounting-service-java.md`.
+This is the FTGO Accounting Service, rebuilt in Java 21 and Spring Boot 4.2. The TypeScript service in `apps/accounting-service-ts` stays only as a reference, until phase 13.6 removes it. The plan is `docs/accounting-service-java/plans/accounting-service-java.md`.
 
 ## Scope
 
@@ -20,13 +20,13 @@ Run every command from `apps/accounting-service`. Each one includes `libs/spring
 - `./gradlew spotlessApply` formats the code.
 - `./gradlew bootRun` starts the service on port 8085. It reads the root `.env`, and a real environment variable wins over the file. Start the Consumer Service too: the service loads the access-token keys from its JWKS.
 
-**Do not start this service on `accounting_db` while the TypeScript service is still in use.** `V2` changes `outbox_messages`, and the TypeScript service then fails. Until phase 13.5, set `ACCOUNTING_DATABASE_URL` to a copy of the database.
+**Never start the TypeScript service on `accounting_db` again.** `V2` changed `outbox_messages`, so it can no longer write there. It would also share this service's port and consumer group.
 
 ## Package layout
 
 Package by feature under `com.ftgo.accountingservice`:
 
-- `account`: `AccountService`, `AccountController`, `entities/` (`Account`, `Authorization`), `domainevents/`, `eventstore/`, `dtos/`, and `exceptions/`.
+- `account`: `AccountService`, `AccountController`, `AccountCommandListener`, `ConsumerEventListener`, `command/` and `event/` (message payloads), `entities/` (`Account`, `Authorization`), `domainevents/`, `eventstore/`, `dtos/`, and `exceptions/`.
 - `money`: `Money`, with a `long` amount. The contract allows amounts up to 9007199254740991.
 - `config`: `MessageContractsConfiguration`, the list of contract schemas that this service sends or reads.
 
@@ -36,6 +36,12 @@ Package by feature under `com.ftgo.accountingservice`:
 - A command method checks the rules and records an event. Only `apply` changes the state, so a replay and a new command always give the same result.
 - `AccountEvent` is a sealed interface. A `switch` over it has no `default`, so the compiler reports a missing event type.
 - A repeated command with the same result records no event. Section 2.2 of the plan lists every case.
+
+## Messages
+
+- `ConsumerCreated` opens an account. An account that exists stays as it is.
+- The three commands carry the same payload, so they share `AuthorizationPayload`. Each one gets a reply through `MessageDispatcher.dispatchCommand`.
+- Two commands for one account can run at the same time. The loser fails with `aggregate.concurrent_modification`, and the listener retries it on the new stream.
 
 ## The event store
 

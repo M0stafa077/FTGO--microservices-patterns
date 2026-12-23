@@ -236,15 +236,15 @@ flowchart LR
 - **Services** load an aggregate, call one of its methods, and save it in one transaction. They depend only on interfaces.
 - **Aggregates and value objects** hold the business rules. They import no framework or driver code.
 - **Outbound adapters** (Postgres, Argon2, JWT, the outbox) implement those interfaces, and the Nest module binds them.
-- **One contract, two stacks.** The Order Service was rebuilt in Java and Spring Boot. It keeps the HTTP API, the messages, the topics, and the database of the TypeScript service it replaced, so no other service changed.
+- **One contract, two stacks.** The Order Service and the Accounting Service were rebuilt in Java and Spring Boot. Each one keeps the HTTP API, the messages, the topics, and the database of the TypeScript service it replaced, so no other service changed.
 
 ## Tech stack
 
 - **Runtime:** Node.js 24, TypeScript (strict), ESM only
-- **Framework:** NestJS, except the Order Service
-- **Order Service:** Java 21, Spring Boot 4.2, Gradle, Spring Data JPA, Flyway, Spring Kafka
+- **Framework:** NestJS, except the Order Service and the Accounting Service
+- **Order Service and Accounting Service:** Java 21, Spring Boot 4.2, Gradle, Flyway, Spring Kafka
 - **Messaging:** Apache Kafka 4 (KRaft mode), with the Confluent client `@confluentinc/kafka-javascript`
-- **Storage:** PostgreSQL 17, one database and one role per service, with Kysely as the typed query builder (JPA in the Order Service)
+- **Storage:** PostgreSQL 17, one database and one role per service, with Kysely as the typed query builder (Spring Data JPA in the Order Service, jOOQ in the Accounting Service)
 - **Validation:** TypeBox for HTTP bodies, messages, and environment variables
 - **Auth:** Argon2id password hashes, EdDSA access tokens, rotating refresh tokens with reuse detection
 - **Errors:** RFC 9457 Problem Details responses, with a stable error `code`
@@ -262,8 +262,8 @@ apps/
   order-service/      Java and Spring Boot, built with Gradle
   kitchen-service/
   delivery-service/
-  accounting-service/     Java and Spring Boot, in progress
-  accounting-service-ts/  the running service until the Java one is ready
+  accounting-service/     Java and Spring Boot, built with Gradle
+  accounting-service-ts/  the old NestJS service, kept as a reference until it is removed
   order-history-service/
 libs/
   common/      errors, value objects (Money, Address), config, logging, tracing
@@ -289,16 +289,20 @@ cp .env.example .env
 pnpm keys:generate >> .env      # the key the Consumer Service signs access tokens with
 pnpm infra:up                   # Postgres, Kafka, Kafka UI, Jaeger
 pnpm build
-pnpm -r run migrate             # create the tables in each service database
-pnpm -r --parallel run dev:run  # start the six NestJS services and the gateway
+
+# create the tables of the NestJS services, and then start the five services and the gateway
+pnpm -r --filter '!@ftgo/accounting-service-ts' run migrate
+pnpm -r --filter '!@ftgo/accounting-service-ts' --parallel run dev:run
 ```
 
-In a second terminal, start the Order Service. Flyway creates its tables when it starts:
+Start the two Java services, each in its own terminal. Flyway creates their tables when they start:
 
 ```sh
-cd apps/order-service
-./gradlew bootRun
+cd apps/order-service && ./gradlew bootRun
+cd apps/accounting-service && ./gradlew bootRun
 ```
+
+Never start `apps/accounting-service-ts` next to the Java Accounting Service. Both use the same port, consumer group, and database, and the TypeScript service can no longer write to that database.
 
 Each service reads its settings from `.env` at startup and refuses to start when a value is missing or invalid.
 
