@@ -23,9 +23,6 @@
       "path": "apps/kitchen-service"
     },
     {
-      "path": "apps/accounting-service-ts"
-    },
-    {
       "path": "apps/delivery-service"
     },
     {

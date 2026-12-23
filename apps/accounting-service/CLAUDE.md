@@ -1,6 +1,6 @@
 # Accounting Service (Java) — Engineering Standards
 
-This is the FTGO Accounting Service, rebuilt in Java 21 and Spring Boot 4.2. The TypeScript service in `apps/accounting-service-ts` stays only as a reference, until phase 13.6 removes it. The plan is `docs/accounting-service-java/plans/accounting-service-java.md`.
+This is the FTGO Accounting Service, rebuilt in Java 21 and Spring Boot 4.2. It replaced the TypeScript Accounting Service, which phase 13.6 removed. The plan is `docs/accounting-service-java/plans/accounting-service-java.md`.
 
 ## Scope
 
@@ -10,7 +10,7 @@ Claude Code also loads the root `CLAUDE.md`. Its sections 1 to 13 do not apply h
 
 ## The contract
 
-The other services and the API Gateway must not notice the change from TypeScript to Java. Section 2 of the plan lists what must stay exactly the same. The fixtures in `docs/accounting-service-java/fixtures/` record how the TypeScript service behaves. Compare every change that touches HTTP, Kafka, or the database with them.
+The other services and the API Gateway must not notice the change from TypeScript to Java. Section 2 of the plan lists what must stay exactly the same. The fixtures in `docs/accounting-service-java/fixtures/` record how the TypeScript service behaved. They stay the reference for every detail. Compare every change that touches HTTP, Kafka, or the database with them.
 
 ## Build
 
@@ -19,8 +19,6 @@ Run every command from `apps/accounting-service`. Each one includes `libs/spring
 - `./gradlew build` generates the jOOQ classes, and then compiles and checks the code and its format.
 - `./gradlew spotlessApply` formats the code.
 - `./gradlew bootRun` starts the service on port 8085. It reads the root `.env`, and a real environment variable wins over the file. Start the Consumer Service too: the service loads the access-token keys from its JWKS.
-
-**Never start the TypeScript service on `accounting_db` again.** `V2` changed `outbox_messages`, so it can no longer write there. It would also share this service's port and consumer group.
 
 ## Package layout
 
@@ -52,7 +50,7 @@ Package by feature under `com.ftgo.accountingservice`:
 ## Persistence
 
 - Queries use jOOQ through its `DSLContext`. There is no JPA, no Hibernate, and no Spring Data repository in this service.
-- Flyway owns the schema. On an `accounting_db` that the TypeScript migrations created, `V1` is the baseline.
+- Flyway owns the schema. On an `accounting_db` that the TypeScript migrations created, `V1` is the baseline, and `V3` drops their history tables `kysely_migration` and `kysely_migration_lock`.
 - jOOQ generates the table classes from the migration files, with no running database. The code goes to `build/generated-sources/jooq`, and never to Git.
 - The generator reads only `account_events`. The library owns the messaging tables, so their SQL sits between `-- [jooq ignore start]` and `-- [jooq ignore stop]`. Keep a statement for `account_events` outside these markers.
 - Generated types stay inside `account/eventstore`.

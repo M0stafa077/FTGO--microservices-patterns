@@ -1,8 +1,8 @@
 # FTGO
 
-FTGO ("Food To Go") is a food delivery system built as microservices: six NestJS services, a NestJS API Gateway, and an Order Service in Java with Spring Boot. Consumers order food from local restaurants, restaurants prepare it, and couriers deliver it.
+FTGO ("Food To Go") is a food delivery system built as microservices: five NestJS services, a NestJS API Gateway, and two services in Java with Spring Boot (Order and Accounting). Consumers order food from local restaurants, restaurants prepare it, and couriers deliver it.
 
-It rebuilds the example application from _Microservices Patterns_ by Chris Richardson (Manning). The book's reference code is Java and Spring Boot. This project rebuilds it in TypeScript with NestJS, and the Order Service in Java with Spring Boot. It puts the patterns from the book into working, production-style code.
+It rebuilds the example application from _Microservices Patterns_ by Chris Richardson (Manning). The book's reference code is Java and Spring Boot. This project rebuilds it in TypeScript with NestJS, and the Order Service and the Accounting Service in Java with Spring Boot. It puts the patterns from the book into working, production-style code.
 
 ## What this project shows
 
@@ -205,7 +205,7 @@ Every log line inside a span carries its `traceId` and `spanId`, next to the `co
 
 ## Inside a service
 
-Each service is a standard NestJS app, organized by feature. It keeps the hexagonal architecture from the book: business logic does not depend on NestJS, Kafka, or the database. Interfaces and ESLint rules keep it that way.
+Each NestJS service is a standard NestJS app, organized by feature. It keeps the hexagonal architecture from the book: business logic does not depend on NestJS, Kafka, or the database. Interfaces and ESLint rules keep it that way.
 
 ```mermaid
 flowchart LR
@@ -262,8 +262,7 @@ apps/
   order-service/      Java and Spring Boot, built with Gradle
   kitchen-service/
   delivery-service/
-  accounting-service/     Java and Spring Boot, built with Gradle
-  accounting-service-ts/  the old NestJS service, kept as a reference until it is removed
+  accounting-service/  Java and Spring Boot, built with Gradle
   order-history-service/
 libs/
   common/      errors, value objects (Money, Address), config, logging, tracing
@@ -289,10 +288,8 @@ cp .env.example .env
 pnpm keys:generate >> .env      # the key the Consumer Service signs access tokens with
 pnpm infra:up                   # Postgres, Kafka, Kafka UI, Jaeger
 pnpm build
-
-# create the tables of the NestJS services, and then start the five services and the gateway
-pnpm -r --filter '!@ftgo/accounting-service-ts' run migrate
-pnpm -r --filter '!@ftgo/accounting-service-ts' --parallel run dev:run
+pnpm -r run migrate             # create the tables of the NestJS services
+pnpm -r --parallel run dev:run  # start the five NestJS services and the gateway
 ```
 
 Start the two Java services, each in its own terminal. Flyway creates their tables when they start:
@@ -301,8 +298,6 @@ Start the two Java services, each in its own terminal. Flyway creates their tabl
 cd apps/order-service && ./gradlew bootRun
 cd apps/accounting-service && ./gradlew bootRun
 ```
-
-Never start `apps/accounting-service-ts` next to the Java Accounting Service. Both use the same port, consumer group, and database, and the TypeScript service can no longer write to that database.
 
 Each service reads its settings from `.env` at startup and refuses to start when a value is missing or invalid.
 
@@ -375,7 +370,7 @@ pnpm lint
 pnpm format:check
 ```
 
-The Java Order Service has its own standards in [`apps/order-service/CLAUDE.md`](apps/order-service/CLAUDE.md). Check it with `./gradlew build` in `apps/order-service`. It compiles with NullAway and Error Prone, and checks the format. The build includes `libs/spring-platform`, whose [`CLAUDE.md`](libs/spring-platform/CLAUDE.md) holds the standards that the Java services share.
+Each Java service has its own standards, in [`apps/order-service/CLAUDE.md`](apps/order-service/CLAUDE.md) and [`apps/accounting-service/CLAUDE.md`](apps/accounting-service/CLAUDE.md). Check a service with `./gradlew build` in its folder. It compiles with NullAway and Error Prone, and checks the format. The build includes `libs/spring-platform`, whose [`CLAUDE.md`](libs/spring-platform/CLAUDE.md) holds the standards that the Java services share.
 
 ## Roadmap
 
