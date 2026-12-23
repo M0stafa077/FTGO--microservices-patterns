@@ -54,6 +54,7 @@ server:
 logging:
   level:
     root: ${ftgo.logging.level}
+    '[org.jooq.Constants]': off
   structured:
     format:
       console: logstash

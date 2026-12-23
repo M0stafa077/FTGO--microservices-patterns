@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AuthorizationReversed",
+  "type": "object",
+  "required": ["orderId"],
+  "properties": {
+    "orderId": { "type": "string", "format": "uuid" }
+  },
+  "additionalProperties": false
+}
