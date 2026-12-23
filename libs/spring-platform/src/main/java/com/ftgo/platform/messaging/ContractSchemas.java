@@ -1,20 +1,11 @@
 package com.ftgo.platform.messaging;
 
 import com.ftgo.platform.exception.FieldIssue;
-import com.networknt.schema.Error;
-import com.networknt.schema.Schema;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SchemaRegistryConfig;
-import com.networknt.schema.SpecificationVersion;
-import com.networknt.schema.path.PathType;
-import java.io.IOException;
-import java.io.InputStream;
+import com.ftgo.platform.json.JsonSchema;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -28,19 +19,18 @@ public class ContractSchemas {
   private static final String REPLIES_FOLDER = "replies/";
   private static final String FAILURE_REPLY = "FailureReply";
 
-  private final Map<String, Schema> schemasByType;
+  private final Map<String, JsonSchema> schemasByType;
   private final Set<String> replyTypes;
-  private final Schema eventHeaders;
-  private final Schema replyHeaders;
+  private final JsonSchema eventHeaders;
+  private final JsonSchema replyHeaders;
 
   ContractSchemas(MessageContracts contracts) {
-    SchemaRegistry registry = schemaRegistry();
     this.schemasByType = contracts
       .schemaPaths()
       .stream()
       .collect(
         Collectors.toUnmodifiableMap(ContractSchemas::typeOf, path ->
-          load(registry, "contracts/" + path + ".json")
+          JsonSchema.load("contracts/" + path + ".json")
         )
       );
 
@@ -51,8 +41,8 @@ public class ContractSchemas {
       .map(ContractSchemas::typeOf)
       .filter(type -> !type.equals(FAILURE_REPLY))
       .collect(Collectors.toUnmodifiableSet());
-    this.eventHeaders = load(registry, EVENT_HEADERS_LOCATION);
-    this.replyHeaders = load(registry, REPLY_HEADERS_LOCATION);
+    this.eventHeaders = JsonSchema.load(EVENT_HEADERS_LOCATION);
+    this.replyHeaders = JsonSchema.load(REPLY_HEADERS_LOCATION);
   }
 
   public void validateEventHeaders(JsonNode headers) {
@@ -72,7 +62,7 @@ public class ContractSchemas {
   }
 
   public void validate(String type, JsonNode payload) {
-    Schema schema = schemasByType.get(type);
+    JsonSchema schema = schemasByType.get(type);
     if (schema == null) {
       throw new IllegalArgumentException("No contract schema is loaded for " + type);
     }
@@ -80,51 +70,14 @@ public class ContractSchemas {
     check(schema, payload, PAYLOAD_INVALID);
   }
 
-  private static void check(Schema schema, JsonNode value, String message) {
-    List<Error> errors = schema.validate(value);
-    if (!errors.isEmpty()) {
-      throw new InvalidMessageException(
-        message,
-        errors.stream().map(ContractSchemas::issueOf).toList()
-      );
-    }
-  }
-
-  private static SchemaRegistry schemaRegistry() {
-    SchemaRegistryConfig config = SchemaRegistryConfig.builder()
-      .formatAssertionsEnabled(true)
-      .locale(Locale.ENGLISH)
-      .pathType(PathType.JSON_POINTER)
-      .build();
-
-    return SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12, builder ->
-      builder.schemaRegistryConfig(config)
-    );
-  }
-
-  private static Schema load(SchemaRegistry registry, String location) {
-    try (InputStream stream = new ClassPathResource(location).getInputStream()) {
-      return registry.getSchema(stream);
-    } catch (IOException | RuntimeException exception) {
-      throw new IllegalStateException(
-        "Cannot load the schema " + location + " from the classpath",
-        exception
-      );
+  private static void check(JsonSchema schema, JsonNode value, String message) {
+    List<FieldIssue> issues = schema.issuesOf(value);
+    if (!issues.isEmpty()) {
+      throw new InvalidMessageException(message, issues);
     }
   }
 
   private static String typeOf(String path) {
     return path.substring(path.lastIndexOf('/') + 1);
-  }
-
-  private static FieldIssue issueOf(Error error) {
-    String location = "#" + error.getInstanceLocation();
-    String property = error.getProperty();
-
-    return switch (error.getKeyword()) {
-      case "required" -> new FieldIssue(location + "/" + property, "is required");
-      case "additionalProperties" -> new FieldIssue(location + "/" + property, "is not allowed");
-      default -> new FieldIssue(location, error.getMessage());
-    };
   }
 }

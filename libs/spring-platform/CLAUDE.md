@@ -31,6 +31,7 @@ Claude Code also loads the root `CLAUDE.md`. Its sections 1 to 13 do not apply t
 Everything is under `com.ftgo.platform`:
 
 - `messaging`: the outbox and its relay, receiving (decoder, dispatcher, duplicate check), failure handling and dead letters, the contract schemas, the retention cleanup, and the messaging health indicator.
+- `json`: `JsonSchema`, which loads a JSON Schema file and reports the issues of a value as `FieldIssue`s. The JSON Schema library stays hidden behind it.
 - `exception`: the exception categories and the Problem Details responses.
 - `security`: the access token check, `Caller`, and `Role`.
 - `config`: the shared `ftgo.*` settings and the beans built from them.
