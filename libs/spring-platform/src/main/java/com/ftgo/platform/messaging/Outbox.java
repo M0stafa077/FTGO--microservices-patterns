@@ -34,7 +34,7 @@ public class Outbox {
   @Transactional(propagation = Propagation.MANDATORY)
   public UUID append(OutgoingMessage message) {
     JsonNode payload = jsonMapper.valueToTree(message.payload());
-    schemas.validate(message.type(), payload);
+    schemas.validate(message.contract(), payload);
 
     UUID messageId = UUID.randomUUID();
     Instant createdAt = clock.instant().truncatedTo(ChronoUnit.MILLIS);

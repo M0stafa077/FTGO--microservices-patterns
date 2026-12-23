@@ -52,6 +52,29 @@ class IncomingMessageDecoder {
     );
   }
 
+  <T> IncomingCommand<T> decodeCommand(
+    ConsumerRecord<String, String> record,
+    Class<T> payloadType
+  ) {
+    Map<String, String> headers = knownHeadersOf(record.headers());
+    schemas.validateCommandHeaders(jsonMapper.valueToTree(headers));
+
+    String type = headerOf(headers, HeaderName.TYPE);
+    JsonNode payload = parse(record.value());
+
+    schemas.validate(type, payload);
+
+    return new IncomingCommand<>(
+      UUID.fromString(headerOf(headers, HeaderName.MESSAGE_ID)),
+      type,
+      headerOf(headers, HeaderName.CORRELATION_ID),
+      headerOf(headers, HeaderName.REPLY_TO),
+      headerOf(headers, HeaderName.SAGA_TYPE),
+      UUID.fromString(headerOf(headers, HeaderName.SAGA_ID)),
+      map(payload, payloadType)
+    );
+  }
+
   IncomingReply decodeReply(ConsumerRecord<String, String> record) {
     Map<String, String> headers = knownHeadersOf(record.headers());
     schemas.validateReplyHeaders(jsonMapper.valueToTree(headers));

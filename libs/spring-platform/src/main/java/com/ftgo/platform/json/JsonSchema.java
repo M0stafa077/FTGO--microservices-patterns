@@ -57,6 +57,10 @@ public final class JsonSchema {
     return switch (error.getKeyword()) {
       case "required" -> new FieldIssue(location + "/" + property, "is required");
       case "additionalProperties" -> new FieldIssue(location + "/" + property, "is not allowed");
+      case "format" -> new FieldIssue(
+        location,
+        "must match format \"" + error.getArguments()[0] + "\""
+      );
       default -> new FieldIssue(location, error.getMessage());
     };
   }

@@ -79,9 +79,10 @@ Message payloads are defined in `libs/contracts` as TypeBox schemas. `pnpm build
 
 - **Publish** with `Outbox.append(OutgoingMessage)`, inside the transaction that changes the aggregate. It runs with `Propagation.MANDATORY`, so a call outside a transaction fails. It validates the payload against its contract schema and adds the standard headers. `OutboxRelay` sends the rows to Kafka. A feature never calls `KafkaTemplate`.
 - **Receive** with one `@KafkaListener` per topic. It passes each record to `MessageDispatcher`, with one `MessageHandler` per message type: the type, the payload record, and the work. The dispatcher skips a type with no handler, validates the envelope and the payload with `IncomingMessageDecoder`, and runs the work in `EffectivelyOnce`. That is one transaction, which also records the message id in `processed_messages`, so a duplicate does nothing. A service method that a handler calls uses `Propagation.MANDATORY`.
+- **Commands** go to `MessageDispatcher.dispatchCommand`, with one `CommandHandler` per command type. It also names the reply type. The work and the empty `SUCCESS` reply commit in one transaction. After a `ResourceNotFoundException` or a `RuleViolationException`, that transaction rolls back, and a second one stores the message id and a `FAILURE` reply with the exception's `code` as its reason. Any other failure sends no reply and follows the rules below. The reply goes to the topic in the command's `replyTo` header.
 - A new message type needs its schema path in the `MessageContracts` bean of the service, and a payload record in the feature that reads it, with every property of the schema.
 - **Failures.** `FailureClass` reads the exception and its causes, and decides what happens to the record:
-  - `InvalidInputException`, `ResourceNotFoundException`, or `RuleViolationException`: the dead-letter topic `<topic>.dlq` at once.
+  - `InvalidInputException`, `ResourceNotFoundException`, or `RuleViolationException`: the dead-letter topic `<topic>.dlq` at once. For a command, the last two give a `FAILURE` reply instead.
   - Postgres or Kafka is unavailable (`ServiceUnavailableException`, a connection failure, or SQL state `08`, `53`, or `57P`): retries with back-off and no limit. The listener pauses during each back-off.
   - Any other exception: `HANDLER_MAX_ATTEMPTS` attempts, then the dead-letter topic.
 

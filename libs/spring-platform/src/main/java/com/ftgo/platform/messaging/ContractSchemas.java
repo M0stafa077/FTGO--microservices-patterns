@@ -12,16 +12,19 @@ import tools.jackson.databind.JsonNode;
 @Component
 public class ContractSchemas {
 
+  static final String FAILURE_REPLY = "FailureReply";
+
   private static final String PAYLOAD_INVALID = "The message payload is not valid.";
   private static final String ENVELOPE_INVALID = "The message envelope is not valid.";
   private static final String EVENT_HEADERS_LOCATION = "messaging/EventHeaders.json";
+  private static final String COMMAND_HEADERS_LOCATION = "messaging/CommandHeaders.json";
   private static final String REPLY_HEADERS_LOCATION = "messaging/ReplyHeaders.json";
   private static final String REPLIES_FOLDER = "replies/";
-  private static final String FAILURE_REPLY = "FailureReply";
 
   private final Map<String, JsonSchema> schemasByType;
   private final Set<String> replyTypes;
   private final JsonSchema eventHeaders;
+  private final JsonSchema commandHeaders;
   private final JsonSchema replyHeaders;
 
   ContractSchemas(MessageContracts contracts) {
@@ -42,11 +45,16 @@ public class ContractSchemas {
       .filter(type -> !type.equals(FAILURE_REPLY))
       .collect(Collectors.toUnmodifiableSet());
     this.eventHeaders = JsonSchema.load(EVENT_HEADERS_LOCATION);
+    this.commandHeaders = JsonSchema.load(COMMAND_HEADERS_LOCATION);
     this.replyHeaders = JsonSchema.load(REPLY_HEADERS_LOCATION);
   }
 
   public void validateEventHeaders(JsonNode headers) {
     check(eventHeaders, headers, ENVELOPE_INVALID);
+  }
+
+  public void validateCommandHeaders(JsonNode headers) {
+    check(commandHeaders, headers, ENVELOPE_INVALID);
   }
 
   public void validateReplyHeaders(JsonNode headers) {
