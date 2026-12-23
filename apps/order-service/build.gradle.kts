@@ -24,18 +24,10 @@ repositories {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("com.ftgo:spring-platform")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
-    implementation("org.springframework.boot:spring-boot-starter-kafka")
-    implementation("org.springframework.boot:spring-boot-starter-opentelemetry")
-    implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.flywaydb:flyway-database-postgresql")
-    implementation("org.jspecify:jspecify")
-    implementation("net.ttddyy.observation:datasource-micrometer-spring-boot:2.3.1")
-    implementation("com.networknt:json-schema-validator:3.0.9")
     compileOnly("org.projectlombok:lombok")
     runtimeOnly("org.postgresql:postgresql")
     annotationProcessor("org.projectlombok:lombok")
@@ -43,10 +35,12 @@ dependencies {
     errorprone("com.uber.nullaway:nullaway:0.14.4")
 }
 
-tasks.processResources {
-    from("../../libs/contracts/json-schema") {
-        into("contracts")
-    }
+tasks.check {
+    dependsOn(gradle.includedBuild("spring-platform").task(":check"))
+}
+
+tasks.spotlessApply {
+    dependsOn(gradle.includedBuild("spring-platform").task(":spotlessApply"))
 }
 
 tasks.withType<JavaCompile>().configureEach {
@@ -54,7 +48,7 @@ tasks.withType<JavaCompile>().configureEach {
     options.errorprone {
         disableWarningsInGeneratedCode = true
         check("NullAway", CheckSeverity.ERROR)
-        option("NullAway:AnnotatedPackages", "com.ftgo.orderservice")
+        option("NullAway:AnnotatedPackages", "com.ftgo")
         option("NullAway:JSpecifyMode", "true")
     }
 }

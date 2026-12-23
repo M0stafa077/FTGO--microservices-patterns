@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.messaging.IncomingReply;
+import com.ftgo.platform.messaging.IncomingReply;
 import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

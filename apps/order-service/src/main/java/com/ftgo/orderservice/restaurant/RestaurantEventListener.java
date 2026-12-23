@@ -1,11 +1,11 @@
 package com.ftgo.orderservice.restaurant;
 
-import com.ftgo.orderservice.messaging.MessageDispatcher;
-import com.ftgo.orderservice.messaging.MessageHandler;
 import com.ftgo.orderservice.money.Money;
 import com.ftgo.orderservice.restaurant.event.RestaurantCreated;
 import com.ftgo.orderservice.restaurant.event.RestaurantMenu;
 import com.ftgo.orderservice.restaurant.event.RestaurantMenuRevised;
+import com.ftgo.platform.messaging.MessageDispatcher;
+import com.ftgo.platform.messaging.MessageHandler;
 import java.util.List;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;

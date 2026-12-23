@@ -8,3 +8,7 @@ apps/order-service/.gradle
 libs/contracts/json-schema
 apps/order-service/bin
 apps/order-service/out
+libs/spring-platform/build
+libs/spring-platform/.gradle
+libs/spring-platform/bin
+libs/spring-platform/out

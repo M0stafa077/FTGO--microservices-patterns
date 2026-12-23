@@ -8,7 +8,7 @@ import com.ftgo.orderservice.order.dtos.ReviseOrderRequest;
 import com.ftgo.orderservice.order.entities.Address;
 import com.ftgo.orderservice.order.entities.DeliveryInformation;
 import com.ftgo.orderservice.order.entities.Order;
-import com.ftgo.orderservice.security.Caller;
+import com.ftgo.platform.security.Caller;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;

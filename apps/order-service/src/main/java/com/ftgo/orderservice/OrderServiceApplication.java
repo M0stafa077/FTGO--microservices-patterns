@@ -1,11 +1,12 @@
 package com.ftgo.orderservice;
 
+import com.ftgo.platform.PlatformConfiguration;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.context.annotation.Import;
 
 @SpringBootApplication
-@ConfigurationPropertiesScan
+@Import(PlatformConfiguration.class)
 public class OrderServiceApplication {
 
   public static void main(String[] args) {

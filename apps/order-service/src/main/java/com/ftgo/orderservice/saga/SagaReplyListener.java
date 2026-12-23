@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.messaging.MessageDispatcher;
+import com.ftgo.platform.messaging.MessageDispatcher;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;

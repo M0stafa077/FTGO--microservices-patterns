@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.order.exceptions;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
+import com.ftgo.platform.exception.RuleViolationException;
 
 public class UnknownMenuItemException extends RuleViolationException {
 

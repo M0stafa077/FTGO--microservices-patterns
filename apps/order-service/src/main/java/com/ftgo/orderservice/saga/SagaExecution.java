@@ -1,12 +1,12 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
-import com.ftgo.orderservice.messaging.IncomingReply;
-import com.ftgo.orderservice.messaging.InvalidMessageException;
-import com.ftgo.orderservice.messaging.Outbox;
-import com.ftgo.orderservice.messaging.OutgoingMessage;
-import com.ftgo.orderservice.messaging.ReplyOutcome;
 import com.ftgo.orderservice.saga.reply.FailureReply;
+import com.ftgo.platform.exception.RuleViolationException;
+import com.ftgo.platform.messaging.IncomingReply;
+import com.ftgo.platform.messaging.InvalidMessageException;
+import com.ftgo.platform.messaging.Outbox;
+import com.ftgo.platform.messaging.OutgoingMessage;
+import com.ftgo.platform.messaging.ReplyOutcome;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;

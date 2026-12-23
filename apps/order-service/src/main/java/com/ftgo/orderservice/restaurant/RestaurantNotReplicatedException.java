@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.restaurant;
 
-import com.ftgo.orderservice.exception.ResourceNotFoundException;
+import com.ftgo.platform.exception.ResourceNotFoundException;
 import java.util.UUID;
 
 public class RestaurantNotReplicatedException extends ResourceNotFoundException {

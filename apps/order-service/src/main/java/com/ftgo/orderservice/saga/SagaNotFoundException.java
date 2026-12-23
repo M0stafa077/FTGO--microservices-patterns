@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.exception.ResourceNotFoundException;
+import com.ftgo.platform.exception.ResourceNotFoundException;
 import java.util.UUID;
 
 class SagaNotFoundException extends ResourceNotFoundException {

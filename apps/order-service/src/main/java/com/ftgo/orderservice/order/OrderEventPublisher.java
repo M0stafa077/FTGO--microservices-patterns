@@ -1,7 +1,5 @@
 package com.ftgo.orderservice.order;
 
-import com.ftgo.orderservice.messaging.Outbox;
-import com.ftgo.orderservice.messaging.OutgoingMessage;
 import com.ftgo.orderservice.money.Money;
 import com.ftgo.orderservice.order.domainevents.OrderApproved;
 import com.ftgo.orderservice.order.domainevents.OrderCancelled;
@@ -18,6 +16,8 @@ import com.ftgo.orderservice.order.event.OrderCreated;
 import com.ftgo.orderservice.order.event.OrderDetails;
 import com.ftgo.orderservice.order.event.OrderReference;
 import com.ftgo.orderservice.order.event.RevisedOrder;
+import com.ftgo.platform.messaging.Outbox;
+import com.ftgo.platform.messaging.OutgoingMessage;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;

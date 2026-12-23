@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.restaurant;
 
-import com.ftgo.orderservice.exception.InvalidInputException;
+import com.ftgo.platform.exception.InvalidInputException;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;

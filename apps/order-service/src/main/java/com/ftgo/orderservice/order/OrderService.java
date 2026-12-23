@@ -1,6 +1,5 @@
 package com.ftgo.orderservice.order;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
 import com.ftgo.orderservice.order.entities.DeliveryInformation;
 import com.ftgo.orderservice.order.entities.Order;
 import com.ftgo.orderservice.order.exceptions.OrderChangedConcurrentlyException;
@@ -8,7 +7,8 @@ import com.ftgo.orderservice.order.exceptions.OrderNotFoundException;
 import com.ftgo.orderservice.order.exceptions.UnknownRestaurantException;
 import com.ftgo.orderservice.restaurant.Restaurant;
 import com.ftgo.orderservice.restaurant.RestaurantService;
-import com.ftgo.orderservice.security.Caller;
+import com.ftgo.platform.exception.RuleViolationException;
+import com.ftgo.platform.security.Caller;
 import java.time.Clock;
 import java.util.List;
 import java.util.UUID;

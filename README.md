@@ -269,6 +269,7 @@ libs/
   contracts/   message and DTO schemas shared between services, no logic
   messaging/   message envelope, outbox, relay, idempotent consumer, Kafka client
   saga/        saga orchestration library
+  spring-platform/  messaging, errors, security, config, and tracing for the Java services
 infra/
   postgres/init/      creates one database and one role per service
   kafka/topics.txt    the topics to create (auto-create is off)
@@ -369,7 +370,7 @@ pnpm lint
 pnpm format:check
 ```
 
-The Java Order Service has its own standards in [`apps/order-service/CLAUDE.md`](apps/order-service/CLAUDE.md). Check it with `./gradlew build` in `apps/order-service`. It compiles with NullAway and Error Prone, and checks the format.
+The Java Order Service has its own standards in [`apps/order-service/CLAUDE.md`](apps/order-service/CLAUDE.md). Check it with `./gradlew build` in `apps/order-service`. It compiles with NullAway and Error Prone, and checks the format. The build includes `libs/spring-platform`, whose [`CLAUDE.md`](libs/spring-platform/CLAUDE.md) holds the standards that the Java services share.
 
 ## Roadmap
 

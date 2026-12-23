@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.money;
 
-import com.ftgo.orderservice.exception.InvalidInputException;
+import com.ftgo.platform.exception.InvalidInputException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import java.util.List;

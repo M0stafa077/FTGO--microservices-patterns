@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.money;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
+import com.ftgo.platform.exception.RuleViolationException;
 
 public class CurrencyMismatchException extends RuleViolationException {
 

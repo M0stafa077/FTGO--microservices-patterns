@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.order.exceptions;
 
-import com.ftgo.orderservice.exception.ConflictException;
+import com.ftgo.platform.exception.ConflictException;
 import java.util.UUID;
 
 public class OrderChangedConcurrentlyException extends ConflictException {

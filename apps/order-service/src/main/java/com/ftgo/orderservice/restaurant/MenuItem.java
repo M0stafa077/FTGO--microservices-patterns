@@ -1,7 +1,7 @@
 package com.ftgo.orderservice.restaurant;
 
-import com.ftgo.orderservice.exception.InvalidInputException;
 import com.ftgo.orderservice.money.Money;
+import com.ftgo.platform.exception.InvalidInputException;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;

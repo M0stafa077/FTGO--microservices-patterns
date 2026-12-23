@@ -283,6 +283,10 @@ export default defineConfig([
     'apps/order-service/.gradle/',
     'apps/order-service/bin/',
     'apps/order-service/out/',
+    'libs/spring-platform/build/',
+    'libs/spring-platform/.gradle/',
+    'libs/spring-platform/bin/',
+    'libs/spring-platform/out/',
   ]),
 
   {

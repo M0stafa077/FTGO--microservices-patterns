@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.saga;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
+import com.ftgo.platform.exception.RuleViolationException;
 import java.util.UUID;
 
 class SagaAlreadyEndedException extends RuleViolationException {

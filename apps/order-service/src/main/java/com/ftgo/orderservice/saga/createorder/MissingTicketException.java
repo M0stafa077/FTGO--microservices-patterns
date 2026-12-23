@@ -1,6 +1,6 @@
 package com.ftgo.orderservice.saga.createorder;
 
-import com.ftgo.orderservice.exception.RuleViolationException;
+import com.ftgo.platform.exception.RuleViolationException;
 import java.util.UUID;
 
 class MissingTicketException extends RuleViolationException {

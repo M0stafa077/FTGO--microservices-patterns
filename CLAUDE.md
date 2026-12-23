@@ -2,7 +2,7 @@
 
 FTGO is a food delivery system built as NestJS microservices, based on the example app from _Microservices Patterns_ (Chris Richardson). The design lives in `docs/system-design/`. Read `docs/system-design/README.md` before you change a service boundary, a message, or a saga.
 
-`apps/order-service` is a Java and Spring Boot service with its own `apps/order-service/CLAUDE.md`. The TypeScript rules in this file do not apply there.
+`apps/order-service` is a Java and Spring Boot service with its own `apps/order-service/CLAUDE.md`. `libs/spring-platform` is the library for the Java services, and `libs/spring-platform/CLAUDE.md` holds their shared standards. The TypeScript rules in this file do not apply to either of them.
 
 This is a portfolio project. Every line must be production quality. When a rule here conflicts with speed, the rule wins. When a rule blocks a good solution, stop and ask. Do not quietly break it.
 
