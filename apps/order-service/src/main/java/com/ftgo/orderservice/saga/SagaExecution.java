@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -45,7 +46,7 @@ class SagaExecution {
         continue;
       }
 
-      Optional<UUID> awaited = perform(definition, instance, action, step.get().isRetriable());
+      Optional<UUID> awaited = perform(definition, instance, step.get(), action);
       if (awaited.isPresent()) {
         instance.waitFor(awaited.get(), now());
         logChange(instance, "Saga is waiting for a reply");
@@ -72,7 +73,7 @@ class SagaExecution {
       instance.replaceData(jsonMapper.writeValueAsString(data), now());
       instance.moveOn(now());
     } else {
-      handleFailure(instance, failureReasonOf(reply), step.isRetriable());
+      handleFailure(definition, instance, step, failureReasonOf(reply));
     }
 
     run(definition, instance);
@@ -85,8 +86,8 @@ class SagaExecution {
   private <D> Optional<UUID> perform(
     SagaDefinition<D> definition,
     SagaInstance instance,
-    SagaAction<D> action,
-    boolean retriable
+    SagaStep<D> step,
+    SagaAction<D> action
   ) {
     D data = readData(definition, instance);
     try {
@@ -99,7 +100,7 @@ class SagaExecution {
         case ParticipantCommand<D> command -> Optional.of(send(instance, command, data));
       };
     } catch (RuleViolationException exception) {
-      handleFailure(instance, exception.getCode(), retriable);
+      handleFailure(definition, instance, step, exception.getCode());
       return Optional.empty();
     }
   }
@@ -136,8 +137,13 @@ class SagaExecution {
     }
   }
 
-  private void handleFailure(SagaInstance instance, String reason, boolean retriable) {
-    if (instance.isCompensating() || retriable) {
+  private <D> void handleFailure(
+    SagaDefinition<D> definition,
+    SagaInstance instance,
+    SagaStep<D> step,
+    String reason
+  ) {
+    if (instance.isCompensating() || step.isRetriable()) {
       instance.fail(reason, now());
       log
         .atError()
@@ -150,6 +156,11 @@ class SagaExecution {
       return;
     }
 
+    UnaryOperator<D> failureUpdate = step.failureUpdate();
+    if (failureUpdate != null) {
+      D data = failureUpdate.apply(readData(definition, instance));
+      instance.replaceData(writeData(data), now());
+    }
     instance.startCompensating(now());
     log
       .atInfo()
