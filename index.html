@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FTGO flows, live</title>
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#123656;--well:#0d2c49;--line:#2f5678;--ink:#fff;--soft:#b9cfe2;--http:#ffd479;--command:#8fd3ff;--reply:#fff;--event:#ff7fa3;--commit:#7fe3b5}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font-family:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+
+.shell{display:grid;grid-template-columns:248px minmax(0,1fr)}
+.shell.collapsed{grid-template-columns:52px minmax(0,1fr)}
+.sidebar{position:sticky;top:0;height:100vh;overflow-y:auto;background:#071c31;border-right:1px solid var(--line);padding:12px 8px 24px}
+.sidebar header{display:flex;align-items:center;justify-content:space-between;height:36px;padding-left:10px}
+.sidebar h1{margin:0;font-size:19px;font-weight:700;white-space:nowrap}
+.toggle{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:none}
+.toggle:hover{background:var(--panel)}
+.toggle svg{width:20px;height:20px;fill:none;stroke:var(--soft);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.collapsed .toggle svg{transform:scaleX(-1)}
+.collapsed .sidebar h1,.collapsed .flows{display:none}
+.collapsed .sidebar header{padding:0}
+.flows h2{margin:20px 10px 4px;font-size:14px;font-weight:400;color:var(--soft)}
+.flow{display:block;width:100%;text-align:left;background:none;border-radius:8px;padding:8px 10px;line-height:1.3}
+.flow:hover{background:var(--well)}
+.flow b{display:block;font-size:15px;font-weight:600}
+.flow span{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.flow[aria-current=true]{background:var(--http);color:var(--bg)}
+.flow[aria-current=true] span{color:#3d3a2c}
+
+.viewport{min-height:100vh;display:grid;place-items:center;overflow-x:auto}
+.fit{overflow:hidden}
+.stage{position:relative;width:1440px;height:866px;padding:20px 28px;transform-origin:0 0;display:grid;grid-template-rows:130px 678px;gap:18px}
+
+.top{display:grid;grid-template-columns:228px 1fr;gap:28px;align-items:stretch}
+.start{font-size:21px;font-weight:600;line-height:1.2;color:var(--bg);background:var(--http);border-radius:12px;padding:20px 14px}
+.start:hover{background:#ffe3a6}
+.start:disabled{background:var(--panel);color:var(--soft);cursor:default}
+.execution{display:grid;grid-template-columns:118px 1fr;border:3px solid var(--line);border-radius:12px;background:var(--well);overflow:hidden;transition:border-color .3s}
+.status{display:grid;place-items:center;text-align:center;padding:0 12px;font-size:20px;font-weight:700;line-height:1.15;background:var(--line);transition:background-color .3s,color .3s}
+.running .execution{border-color:var(--http)}
+.running .status{background:var(--http);color:var(--bg)}
+.finished .execution{border-color:var(--commit)}
+.finished .status{background:var(--commit);color:var(--bg)}
+.activity{display:flex;flex-direction:column;justify-content:space-between;padding:9px 20px 11px}
+.operations{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:20px}
+.operations strong{display:block;color:var(--http);font-size:15px;line-height:1.35}
+.operations span{display:block;font-size:18px;font-weight:600;line-height:1.2;overflow-wrap:anywhere}
+.operations>:only-child span{font-size:24px}
+.finished .operations strong{color:var(--commit)}
+.narration{margin:0;font-size:18px;line-height:1.3;color:var(--soft)}
+
+.map{--row:24px;display:grid;grid-template-columns:470px 380px 470px;gap:32px;align-items:start}
+.left{display:grid;gap:16px}
+.entry{display:grid;grid-template-columns:175px 175px;justify-content:space-between;grid-auto-rows:88px}
+.right{display:grid;gap:15px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:10px;padding:9px 14px;transition:border-color .4s,box-shadow .4s,opacity .4s}
+.running .card{opacity:.6}
+.running .card.active{opacity:1;border-color:var(--http);box-shadow:0 0 0 3px var(--http),0 0 28px #ffd47955}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;height:24px;white-space:nowrap}
+.head h2{margin:0;font-size:16px;font-weight:700}
+.note{color:var(--commit);font-size:13px}
+.entry .head{display:block;height:auto}
+.entry .note{display:block;white-space:normal;line-height:1.3;color:var(--soft)}
+.entry .note b{color:var(--ink)}
+
+.table{display:grid;grid-template-columns:var(--label) 1fr;gap:8px;min-height:24px}
+.label{color:var(--soft);font-size:12.5px;line-height:24px;white-space:nowrap}
+.rows{display:flex;flex-wrap:wrap;gap:0 6px;align-content:flex-start;min-height:calc(var(--lines,1)*var(--row));border-radius:4px}
+.row{flex:0 0 100%;line-height:var(--row);height:var(--row);white-space:nowrap;border-radius:4px;padding:0 5px;margin-left:-5px}
+.row b{font-weight:700}
+.row i{font-style:normal;color:var(--soft)}
+.row small{font-size:12px;color:var(--soft)}
+.good{color:var(--commit)}
+.ended{color:var(--event)}
+.chip{height:21px;line-height:19px;margin:1.5px 0;border:1px solid var(--line);border-radius:5px;padding:0 6px;font-size:12.5px;white-space:nowrap}
+.waiting{border-color:var(--http);color:var(--http)}
+.draft{opacity:.7;outline:1px dashed var(--commit);outline-offset:-1px}
+.draft.current,.reading{opacity:1;outline:2px solid var(--http);background:#ffd47930}
+
+.lead{--label:142px;display:grid;gap:26px;padding:12px 14px 14px}
+.lead .head h2{font-size:19px}
+.track{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;list-style:none;margin:6px 0 0;padding:0}
+.track li{border-top:5px solid var(--line);padding-top:5px;font-size:12.5px;line-height:1.2;color:var(--soft);transition:border-color .4s,color .4s}
+.track .now{border-color:var(--http);color:var(--ink)}
+.track .done{border-color:var(--commit);color:var(--ink)}
+.track .failed{border-color:var(--event);color:var(--ink)}
+.track .undone{border-top-style:dashed;border-color:var(--event);text-decoration:line-through}
+.outbox{background:var(--well);border-radius:6px;padding:2px 8px;margin-top:2px}
+.outbox .slot{display:grid;grid-template-columns:166px 1fr 60px;gap:6px;height:23px;line-height:23px;font-size:12.5px;white-space:nowrap;border-radius:4px}
+.outbox .slot b{font-weight:600}
+.outbox .slot span{color:var(--soft)}
+.outbox .slot .stamp{text-align:right;color:var(--commit)}
+.outbox .slot .stamp.pending{color:var(--http)}
+
+.spacious{--row:30px}
+.spacious .table{grid-template-columns:1fr;gap:0}
+.spacious .label{font-size:14px}
+.spacious .row{font-size:17px}
+.spacious .chip{height:26px;line-height:24px;margin:2px 0;font-size:15px}
+.spacious .outbox .slot{grid-template-columns:1fr auto 74px;gap:14px;height:32px;line-height:32px;font-size:15px}
+.spacious .entry .note{font-size:14px}
+.spacious .part div{font-size:16px}
+
+.centre{border:2.5px solid var(--command);background:#1b4a72;display:grid;gap:28px;padding:12px 16px 16px}
+.centre .head{height:28px}
+.centre .head h2{font-size:22px}
+.centre h3{margin:0 0 4px;font-size:13.5px;font-weight:600}
+.legend{display:flex;gap:12px;font-size:13px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;background:var(--kind)}
+.topic ol{list-style:none;margin:0;padding:3px 8px;background:var(--bg);border-radius:6px}
+.topic li{display:flex;align-items:center;gap:8px;height:30px;border-top:1px solid #1d4468}
+.topic li:first-child{border:0}
+.offset{width:12px;color:#7f9db8;font-size:12.5px}
+.readers{margin-left:auto;display:flex;gap:5px;flex:none;white-space:nowrap;font-size:12.5px;color:#7f9db8}
+.readers::before{content:"read by"}
+.readers span{display:none}
+.readers .seen{color:var(--commit);display:inline}
+.readers:not(:has(.seen))::before{content:"unread"}
+.topic .pill{flex:none}
+.spacious .topic li{flex-wrap:wrap;align-content:center;height:64px}
+.spacious .readers{flex:0 0 100%;padding-left:20px;font-size:14px}
+.response{gap:14px}
+.part div{background:var(--bg);border-radius:6px;padding:4px 10px;min-height:32px;line-height:24px;color:#7f9db8}
+.part.filled div{color:var(--ink)}
+
+.pill,.token{background:var(--kind);color:var(--bg);font-size:13px;font-weight:600;line-height:22px;height:22px;padding:0 8px;border-radius:5px;white-space:nowrap}
+.http{--kind:var(--http)}.command{--kind:var(--command)}.reply{--kind:var(--reply)}.event{--kind:var(--event)}
+.pill.hidden{visibility:hidden}
+.flights{position:absolute;inset:0;pointer-events:none;z-index:2}
+.flights svg{position:absolute;inset:0;width:100%;height:100%}
+.flights line{stroke:var(--kind);stroke-width:2.5;stroke-linecap:round}
+.token{position:absolute;left:0;top:0;box-shadow:0 0 0 3px var(--bg),0 6px 18px #000a;will-change:transform}
+
+.record{max-width:860px;margin:auto;padding:56px 24px 96px;font-size:16px;line-height:1.55}
+.record[hidden]{display:none}
+.record h2{font-size:32px;font-weight:300;line-height:1.1;margin:0 0 8px}
+.record>p{color:var(--soft);margin:0 0 28px;max-width:62ch}
+.record ol{list-style:none;margin:0;padding:0}
+.record>ol>li{display:grid;grid-template-columns:44px 1fr;padding:16px 0;border-top:1px solid var(--line)}
+.record .count{color:var(--soft)}
+.record strong{overflow-wrap:anywhere}
+.record ul{margin:6px 0 0;padding:0;list-style:none;color:var(--soft)}
+.record summary{cursor:pointer;color:var(--command);margin-top:4px}
+.record summary:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.record pre{margin:8px 0 0;padding:14px;background:var(--well);border-radius:6px;font-size:13.5px;line-height:1.5;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+<nav class="sidebar" aria-label="Flows">
+  <header>
+    <h1>FTGO flows</h1>
+    <button class="toggle" id="toggle" type="button" aria-controls="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l-6 6 6 6M19 6l-6 6 6 6"/></svg></button>
+  </header>
+  <div class="flows" id="flows"></div>
+</nav>
+<div>
+  <div class="viewport" id="viewport"><div class="fit" id="fit"><main class="stage" id="stage">
+    <div class="top">
+      <button class="start" id="start" type="button"></button>
+      <section class="execution" aria-label="Current execution">
+        <div class="status" id="status"></div>
+        <div class="activity">
+          <div class="operations" id="operations"></div>
+          <p class="narration" id="narration" aria-live="polite"></p>
+        </div>
+      </section>
+    </div>
+    <div class="map" id="map"></div>
+    <div class="flights" id="flights" aria-hidden="true"></div>
+  </main></div></div>
+  <section class="record" id="record" hidden>
+    <h2>Every change, in order</h2>
+    <p>The same run as text. Each message opens to show its headers and payload.</p>
+    <ol id="entries"></ol>
+  </section>
+</div>
+</div>
+
+<script>
+{
+const SLOWDOWN=1.8;
+const STAGE_WIDTH=1440,STAGE_HEIGHT=866,SMALLEST_SCALE=.5,NARROW_SCREEN=900;
+const SVG='http://www.w3.org/2000/svg';
+const REPLIES='order-service.saga-replies';
+const NAMES={client:'Client',gateway:'API Gateway',restaurant:'Restaurant Service',order:'Order Service',consumer:'Consumer Service',kitchen:'Kitchen Service',accounting:'Accounting Service',delivery:'Delivery Service',history:'Order History Service'};
+const GOOD=new Set(['APPROVED','AWAITING_ACCEPTANCE','ACCEPTED','SCHEDULED','COMPLETED']);
+const ENDED=new Set(['REJECTED','CANCELLED','COMPENSATED']);
+
+const byId=(id)=>document.getElementById(id);
+const stage=byId('stage'),flights=byId('flights'),startButton=byId('start'),entries=byId('entries');
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+const uuid=()=>'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,(digit)=>(digit^crypto.getRandomValues(new Uint8Array(1))[0]&15>>digit/4).toString(16));
+const short=(id)=>id.slice(0,8);
+const state=(name)=>`<b class="${GOOD.has(name)?'good':ENDED.has(name)?'ended':''}">${name}</b>`;
+
+let currentRun=0;
+const whileCurrent=async(promise)=>{
+  const run=currentRun;
+  await promise;
+  if(run!==currentRun) await new Promise(()=>{});
+};
+const wait=(ms)=>whileCurrent(new Promise((resolve)=>setTimeout(resolve,ms*SLOWDOWN)));
+
+const card=(service)=>stage.querySelector(`[data-service="${service}"]`);
+const table=(service,name)=>card(service).querySelector(`[data-table="${name}"]`);
+const firstTable=(service)=>card(service).querySelector('[data-table]');
+const topicSlots=(topic)=>[...stage.querySelectorAll(`[data-topic="${topic}"] li`)];
+
+const note=(service,html,lasts=0)=>{
+  const element=card(service).querySelector('.note');
+  element.innerHTML=html;
+  if(lasts) setTimeout(()=>{if(element.innerHTML===html) element.innerHTML='';},lasts*SLOWDOWN);
+};
+const say=(text)=>{
+  byId('narration').textContent=text;
+  byId('narration').animate([{opacity:.2},{opacity:1}],{duration:350});
+};
+const flash=(element)=>element.animate([{backgroundColor:'#7fe3b5a0'},{backgroundColor:'transparent'}],{duration:1600*SLOWDOWN,easing:'ease-out'});
+
+const executing=new Map();
+const showStatus=(phase,label,operations)=>{
+  stage.classList.remove('running','finished');
+  if(phase) stage.classList.add(phase);
+  byId('status').textContent=label;
+  byId('operations').innerHTML=operations.map(([name,operation])=>`<div><strong>${name}</strong><span>${operation}</span></div>`).join('');
+};
+const showExecution=()=>{
+  if(!executing.size) return;
+  const order=Object.keys(NAMES);
+  const running=[...executing.values()].sort((left,right)=>order.indexOf(left.service)-order.indexOf(right.service));
+  const active=new Set(running.flatMap(({service,places})=>[service,...places]));
+  stage.querySelectorAll('.card').forEach((element)=>element.classList.toggle('active',active.has(element.dataset.service)));
+  showStatus('running','Running now',running.map(({service,operation})=>[NAMES[service],operation]));
+};
+const execute=async(service,operation,places,work)=>{
+  const id=Symbol(service);
+  executing.set(id,{service,operation,places});
+  showExecution();
+  await work();
+  executing.delete(id);
+  showExecution();
+};
+
+const record=(title,changes=[],message)=>{
+  const item=document.createElement('li');
+  item.innerHTML=`<span class="count">${entries.children.length+1}</span><div><strong>${title}</strong>${changes.length?`<ul>${changes.map((change)=>`<li>${change}</li>`).join('')}</ul>`:''}</div>`;
+  if(message){
+    const details=document.createElement('details');
+    details.innerHTML='<summary>Headers and payload</summary><pre></pre>';
+    details.querySelector('pre').textContent=JSON.stringify({key:message.key,headers:message.headers,payload:message.payload},null,2);
+    item.lastElementChild.append(details);
+  }
+  entries.append(item);
+};
+
+const centre=(element)=>{
+  const box=element.getBoundingClientRect(),origin=stage.getBoundingClientRect(),scale=origin.width/STAGE_WIDTH;
+  return {x:(box.left+box.width/2-origin.left)/scale,y:(box.top+box.height/2-origin.top)/scale};
+};
+const fly=async(label,kind,from,to,duration=1250)=>{
+  const start=centre(from),end=centre(to);
+  const token=document.createElement('span');
+  token.className=`token ${kind}`;
+  token.textContent=label;
+  const line=document.createElementNS(SVG,'line');
+  line.setAttribute('class',kind);
+  for(const [name,value] of Object.entries({x1:start.x,y1:start.y,x2:end.x,y2:end.y,pathLength:1,'stroke-dasharray':1})) line.setAttribute(name,value);
+  flights.firstElementChild.append(line);
+  flights.append(token);
+  const at=(point)=>`translate(${point.x}px,${point.y}px) translate(-50%,-50%)`;
+  const timing={duration:duration*SLOWDOWN,easing:'cubic-bezier(.45,0,.25,1)',fill:'both'};
+  const still=reducedMotion.matches;
+  line.animate([{strokeDashoffset:still?0:1},{strokeDashoffset:0}],timing);
+  await whileCurrent(token.animate([{transform:at(still?end:start)},{transform:at(end)}],timing).finished);
+  token.remove();
+  line.animate([{opacity:1},{opacity:0}],{duration:700*SLOWDOWN,fill:'both'}).finished.then(()=>line.remove());
+};
+
+const put=(service,name,key,html,change)=>({change,apply:()=>{
+  const rows=table(service,name);
+  let row=rows.querySelector(`[data-key="${key}"]`);
+  if(!row){
+    row=document.createElement('div');
+    row.className='row';
+    row.dataset.key=key;
+    rows.append(row);
+  }
+  row.innerHTML=html;
+  return row;
+}});
+const replaceRows=(service,name,lines,change)=>({change,apply:()=>{
+  const rows=table(service,name);
+  rows.innerHTML=lines.map((html)=>`<div class="row">${html}</div>`).join('');
+  return rows;
+}});
+const read=(service,name,change)=>({change,reads:table(service,name)});
+const markProcessed=(service,message)=>({change:`INSERT processed_messages: ${message.type}`,apply:()=>{
+  const chip=document.createElement('span');
+  chip.className='chip';
+  chip.textContent=message.type;
+  table(service,'processed_messages').append(chip);
+  return chip;
+}});
+const enqueue=(service,message)=>({change:`INSERT outbox_messages: ${message.label}, published_at is null`,apply:()=>{
+  const outbox=table(service,'outbox_messages');
+  if(outbox.matches('.outbox')){
+    const slot=[...outbox.children].find((candidate)=>!candidate.dataset.message);
+    slot.dataset.message=message.type;
+    slot.innerHTML=`<b>${message.label}</b><span>${message.topic}</span><span class="stamp pending">waiting</span>`;
+    return slot;
+  }
+  const chip=document.createElement('span');
+  chip.className='chip waiting';
+  chip.dataset.message=message.type;
+  chip.textContent=message.label;
+  outbox.append(chip);
+  return chip;
+}});
+const moveSaga=({status='RUNNING',step,awaits,failed,change})=>({change,apply:()=>{
+  [...card('order').querySelectorAll('.track li')].forEach((element,index)=>{
+    if(index===step) element.className='now';
+    else if(index<step) element.className='done';
+    else if(failed===undefined) element.className='';
+    else element.className=index===failed?'failed':index<failed?'undone':'';
+  });
+  const rows=table('order','saga_instances');
+  const direction=failed!==undefined&&status==='RUNNING'?' <span class="ended">compensating</span>':'';
+  rows.innerHTML=`<div class="row">${state(status)} <i>current_step</i> ${step}${direction}</div><div class="row"><i>${awaits?`awaits ${awaits}Reply`:'awaits nothing'}</i></div>`;
+  return rows;
+}});
+
+const applyStep=async(service,step,touched,pace)=>execute(service,step.change.replace(', published_at is null',''),[],async()=>{
+  const element=step.apply?.();
+  if(element){
+    element.classList.add('draft','current');
+    touched.push(element);
+  }
+  step.reads?.classList.add('reading');
+  await wait(pace);
+  element?.classList.remove('current');
+  step.reads?.classList.remove('reading');
+});
+const transaction=async(service,title,steps,pace=700)=>{
+  note(service,'Transaction open');
+  const touched=[];
+  for(const step of steps) await applyStep(service,step,touched,pace);
+  await execute(service,'COMMIT',[],async()=>{
+    for(const element of touched){
+      element.classList.remove('draft');
+      flash(element);
+    }
+    note(service,'Committed',2200);
+    record(`${NAMES[service]}: ${title}`,steps.map((step)=>step.change));
+    await wait(550);
+  });
+};
+const failedTransaction=async(service,title,steps,reason)=>{
+  note(service,'Transaction open');
+  const touched=[];
+  for(const step of steps) await applyStep(service,step,touched,800);
+  await execute(service,`ROLLBACK: ${reason}`,[],async()=>{
+    touched.forEach((element)=>element.remove());
+    note(service,'<span class="ended">Rolled back</span>',2200);
+    record(`${NAMES[service]}: ${title}`,[...steps.map((step)=>step.change),`ROLLBACK: ${reason}`]);
+    await wait(1400);
+  });
+};
+
+const publish=async(service,message)=>{
+  const waiting=table(service,'outbox_messages').querySelector(`[data-message="${message.type}"]`);
+  const slot=topicSlots(message.topic).find((candidate)=>!candidate.dataset.message);
+  slot.dataset.message=message.type;
+  const pill=slot.querySelector('.pill');
+  pill.textContent=message.label;
+  pill.classList.add(message.kind);
+  note(service,'Relay publishes');
+  await execute(service,`Publishes ${message.label} to ${message.topic}`,['kafka'],()=>fly(message.label,message.kind,waiting.querySelector('b')??waiting,pill));
+  pill.classList.remove('hidden');
+  slot.querySelector('.readers').style.visibility='visible';
+  waiting.classList.remove('waiting');
+  const stamp=waiting.querySelector('.stamp');
+  if(stamp){
+    stamp.textContent='published';
+    stamp.classList.remove('pending');
+  }
+  note(service,'Published',1500);
+  record(`${NAMES[service]}: the relay publishes ${message.label} to ${message.topic}`,['UPDATE outbox_messages: published_at is set'],message);
+};
+const consume=async(service,message)=>{
+  const slot=topicSlots(message.topic).find((candidate)=>candidate.dataset.message===message.type);
+  await execute(service,`Reads ${message.label} from ${message.topic}`,['kafka'],()=>fly(message.label,message.kind,slot.querySelector('.pill'),table(service,'processed_messages'),1150));
+  slot.querySelector(`[data-reader="${service}"]`).classList.add('seen');
+};
+const handleEvent=async(service,message,work,delay=0)=>{
+  if(delay) await wait(delay);
+  await consume(service,message);
+  await transaction(service,`handles ${message.type}`,[markProcessed(service,message),...work],800);
+};
+const skipEvent=async(service,message)=>{
+  await consume(service,message);
+  note(service,'Skipped, no handler');
+  record(`${NAMES[service]}: skips ${message.type}, because it has no handler for it`);
+  await execute(service,`Skips ${message.type}`,[],()=>wait(1200));
+};
+
+const participate=async({service,command,reply,narration,work})=>{
+  await consume(service,command);
+  say(narration);
+  await transaction(service,`handles ${command.type}`,[markProcessed(service,command),...work,enqueue(service,reply)]);
+  await publish(service,reply);
+};
+const advance=async(reply,narration,steps)=>{
+  say(narration);
+  await consume('order',reply);
+  await transaction('order',`handles ${reply.label}`,[markProcessed('order',reply),...steps]);
+};
+
+const callService=async({request,service,isPublic=false})=>{
+  say(isPublic?'The client sends the request. It has no access token yet.':'The client sends the request with its access token.');
+  note('client','Waiting for the answer');
+  record(`Client: sends ${request} to the API Gateway`);
+  await execute('client',`Sends ${request}`,['gateway'],()=>fly(request,'http',card('client'),card('gateway'),1500));
+  say(isPublic?'This route is public. The API Gateway forwards the request without a token check.':'The API Gateway verifies the token and forwards the request unchanged.');
+  note('gateway',isPublic?'<b>Public route</b>':'<b>Token is valid</b>');
+  await execute('gateway',isPublic?'Finds that the route is public':'Verifies the access token',[],()=>wait(1100));
+  record(`API Gateway: ${isPublic?'lets the public request pass':'verifies the token'} and forwards the request to the ${NAMES[service]}`);
+  await execute('gateway',`Forwards the request to the ${NAMES[service]}`,[service],()=>fly(request,'http',card('gateway'),firstTable(service),1500));
+};
+const returnAnswer=async({service,answer,result,narration})=>{
+  say(narration);
+  await execute(service,`Returns ${answer}`,['gateway'],()=>fly(answer,'http',firstTable(service),card('gateway'),1300));
+  note('gateway','Returns the answer');
+  await execute('gateway',`Returns ${answer} to the client`,['client'],()=>fly(answer,'http',card('gateway'),card('client'),1300));
+  note('client',result);
+  note('gateway','Checks every token');
+  record(`Client: receives ${answer}`);
+};
+
+const ITEMS=[{menuItemId:'chicken-vindaloo',name:'Chicken Vindaloo',price:1295,quantity:2},{menuItemId:'garlic-naan',name:'Garlic Naan',price:350,quantity:1}];
+const REVISED_ITEMS=[{...ITEMS[0],quantity:3},ITEMS[1]];
+const money=(amount)=>({amount,currency:'USD'});
+const totalOf=(items)=>money(items.reduce((sum,item)=>sum+item.price*item.quantity,0));
+const priced=(items)=>items.map(({menuItemId,name,price,quantity})=>({menuItemId,name,price:money(price),quantity}));
+const itemsRow=(items)=>items.map((item)=>`${item.quantity} <i>×</i> ${item.name}`).join(', ');
+const dollars=({amount})=>`$${(amount/100).toFixed(2)}`;
+const MENU=[{id:'chicken-vindaloo',name:'Chicken Vindaloo',price:money(1295)},{id:'garlic-naan',name:'Garlic Naan',price:money(350)}];
+const NEW_MENU=[{...MENU[0],price:money(1395)},MENU[1],{id:'mango-lassi',name:'Mango Lassi',price:money(450)}];
+const menuRows=(menu)=>menu.map((item)=>`${item.name} <i>${dollars(item.price)}</i>`);
+const menuIds=(menu)=>menu.map((item)=>item.id);
+const ADDRESS={street1:'1 Main St',city:'Oakland',state:'CA',zip:'94611'};
+const HOME={street1:'9 Elm St',city:'Oakland',state:'CA',zip:'94612'};
+
+const newContext=(sagaType)=>{
+  const ids={order:uuid(),consumer:uuid(),restaurant:uuid(),saga:uuid(),correlation:uuid(),courier:uuid()};
+  const message=(kind,type,topic,key,headers,payload,label=type)=>({kind,type,topic,key,label,payload,headers:{type,...headers,messageId:uuid(),timestamp:new Date().toISOString(),correlationId:ids.correlation}});
+  const reply=(command,outcome,payload,label)=>message('reply',`${command.type}Reply`,REPLIES,ids.saga,{sagaType,sagaId:ids.saga,inReplyTo:command.headers.messageId,outcome},payload,label);
+  return {
+    ids,id:short(ids.order),
+    event:(type,topic,aggregateType,aggregateId,payload)=>message('event',type,topic,aggregateId,{aggregateType,aggregateId},payload),
+    command:(type,topic,payload)=>message('command',type,topic,ids.saga,{sagaType,sagaId:ids.saga,replyTo:REPLIES},payload),
+    success:(command,payload={})=>reply(command,'SUCCESS',payload),
+    failure:(command,reason)=>reply(command,'FAILURE',{reason},`${command.type}Reply (failure)`),
+  };
+};
+const orderEvent=(context,type,payload={})=>context.event(type,'order.events','Order',context.ids.order,{orderId:context.ids.order,...payload});
+const kitchenCommand=(context,type,payload)=>context.command(type,'kitchen-service.commands',payload??{ticketId:context.ids.order});
+const paymentCommand=(context,type,items)=>context.command(type,'accounting-service.commands',{consumerId:context.ids.consumer,orderId:context.ids.order,orderTotal:totalOf(items)});
+
+const orderRow=({id},name,extra='<i>Ajanta</i>')=>`${id} ${extra} ${state(name)}`;
+const setOrder=(context,name,verb='UPDATE')=>put('order','orders','order',orderRow(context,name),`${verb} orders: ${context.id} is ${name}`);
+const setTicket=(context,name,{verb='UPDATE',extra='',detail=''}={})=>put('kitchen','tickets','ticket',`${context.id} ${state(name)} <i>${extra}</i>`,`${verb} tickets: ${context.id} is ${name}${detail}`);
+const setDelivery=(context,name,extra='',verb='UPDATE')=>put('delivery','deliveries','delivery',`${context.id} ${state(name)} <i>${extra}</i>`,`${verb} deliveries: ${context.id} is ${name}`);
+const setHistory=(context,name,items=ITEMS,verb='UPDATE')=>put('history','order_history','entry',`${context.id} <i>${dollars(totalOf(items))}</i> ${state(name)}`,`${verb} order_history: ${context.id} is ${name}, ${dollars(totalOf(items))}`);
+const appendAccountEvent=(version,type,amount)=>put('accounting','account_events',`${version}`,`<i>version ${version}</i> <b>${type}</b> <i>${amount??''}</i>`,`INSERT account_events: version ${version}, ${type}`);
+const replayAccount=()=>read('accounting','account_events','SELECT account_events: replay the account');
+const readTicket=()=>read('kitchen','tickets','SELECT tickets: load the ticket');
+
+const seed=(steps)=>steps.forEach((step)=>step.apply());
+const seedApprovedOrder=(context)=>seed([
+  setOrder(context,'APPROVED'),
+  put('order','order_line_items','items',itemsRow(ITEMS)),
+  appendAccountEvent(1,'AccountCreated'),
+  appendAccountEvent(2,'AccountAuthorized',dollars(totalOf(ITEMS))),
+  setHistory(context,'APPROVED'),
+]);
+
+const CREATE_STEPS=['Create order','Validate consumer','Create ticket','Authorize payment','Confirm ticket','Approve order'];
+const kafkaTopic=(name,slots,readers,firstOffset=0)=>({name,slots,readers,firstOffset});
+const createOrderLayout=(accountingTables)=>({
+  lead:{service:'order',tables:['restaurant_menu_items','orders','order_line_items'],saga:CREATE_STEPS,outbox:6,processed:2},
+  topics:[
+    kafkaTopic('consumer-service.commands',1,['consumer']),
+    kafkaTopic('kitchen-service.commands',2,['kitchen']),
+    kafkaTopic('accounting-service.commands',1,['accounting']),
+    kafkaTopic(REPLIES,4,['order']),
+    kafkaTopic('order.events',2,['delivery','history']),
+  ],
+  side:[
+    {service:'consumer',tables:['consumers','processed_messages','outbox_messages']},
+    {service:'kitchen',tables:['tickets','ticket_line_items','processed_messages','outbox_messages:2']},
+    {service:'accounting',tables:[...accountingTables,'processed_messages','outbox_messages']},
+    {service:'delivery',tables:['deliveries','processed_messages']},
+    {service:'history',tables:['order_history','processed_messages']},
+  ],
+});
+const seedNewOrder=()=>seed([
+  put('order','restaurant_menu_items','menu','<i>Ajanta, copied from restaurant.events</i>'),
+  put('consumer','consumers','consumer','<i>Ada Lovelace</i>'),
+]);
+
+const createOrderUntilPayment=async(context)=>{
+  const {ids}=context;
+  const orderCreated=orderEvent(context,'OrderCreated',{orderDetails:{consumerId:ids.consumer,restaurantId:ids.restaurant,lineItems:priced(ITEMS),orderTotal:totalOf(ITEMS)},deliveryAddress:HOME,restaurantName:'Ajanta'});
+  const validate=context.command('ValidateOrderByConsumer','consumer-service.commands',{consumerId:ids.consumer,orderId:ids.order,orderTotal:totalOf(ITEMS)});
+  const createTicket=kitchenCommand(context,'CreateTicket',{orderId:ids.order,consumerId:ids.consumer,restaurantId:ids.restaurant,ticketDetails:{lineItems:ITEMS.map(({menuItemId,name,quantity})=>({menuItemId,name,quantity}))}});
+  const authorize=paymentCommand(context,'Authorize',ITEMS);
+  const validated=context.success(validate),ticketCreated=context.success(createTicket,{ticketId:ids.order});
+
+  await callService({request:'POST /orders',service:'order'});
+  say('One transaction saves the order, two messages, and the saga. All of it commits, or none of it.');
+  await transaction('order','places the order in one transaction',[
+    read('order','restaurant_menu_items','SELECT restaurant_menu_items: take the prices'),
+    setOrder(context,'APPROVAL_PENDING','INSERT'),
+    put('order','order_line_items','items',itemsRow(ITEMS),'INSERT order_line_items: 2 rows'),
+    enqueue('order',orderCreated),
+    enqueue('order',validate),
+    moveSaga({step:1,awaits:'ValidateOrderByConsumer',change:'INSERT saga_instances: CreateOrderSaga is RUNNING at step 1'}),
+  ],800);
+  await returnAnswer({service:'order',answer:'201 Created',result:`Order ${context.id}<br><b>APPROVAL_PENDING</b>`,narration:'The client gets its answer now. Everything after this runs in the background.'});
+
+  say('The outbox relay polls the table every 500 ms. It publishes both messages to Kafka.');
+  await Promise.all([publish('order',orderCreated),wait(350).then(()=>publish('order',validate))]);
+  const views=Promise.all([
+    handleEvent('delivery',orderCreated,[setDelivery(context,'PENDING','no courier yet','INSERT')]),
+    handleEvent('history',orderCreated,[setHistory(context,'APPROVAL_PENDING',ITEMS,'INSERT')],300),
+  ]);
+  await participate({
+    service:'consumer',command:validate,reply:validated,
+    narration:'The Consumer Service finds the consumer. Delivery and Order History read OrderCreated at the same time.',
+    work:[read('consumer','consumers','SELECT consumers: the consumer exists')],
+  });
+  await advance(validated,'The consumer is valid. The saga saves its progress and queues the next command.',[
+    enqueue('order',createTicket),
+    moveSaga({step:2,awaits:'CreateTicket',change:'UPDATE saga_instances: current_step is 2'}),
+  ]);
+  await views;
+
+  say('The saga asks the Kitchen Service for a ticket.');
+  await publish('order',createTicket);
+  await participate({
+    service:'kitchen',command:createTicket,reply:ticketCreated,
+    narration:'The Kitchen Service checks its copy of the menu. The new ticket is locked as CREATE_PENDING.',
+    work:[
+      setTicket(context,'CREATE_PENDING',{verb:'INSERT'}),
+      put('kitchen','ticket_line_items','items',itemsRow(ITEMS),'INSERT ticket_line_items: 2 rows'),
+    ],
+  });
+  await advance(ticketCreated,'The saga stores the ticket id. The next step is the payment authorization.',[
+    enqueue('order',authorize),
+    moveSaga({step:3,awaits:'Authorize',change:'UPDATE saga_instances: ticketId is stored, current_step is 3'}),
+  ]);
+  say('This is the go or no-go point. The answer decides if the saga goes forward or back.');
+  await publish('order',authorize);
+  return authorize;
+};
+
+const placeOrder={
+  id:'place-order',group:'Orders',name:'Place an order',request:'POST /orders',button:'Place order',
+  subject:'2 × Chicken Vindaloo and 1 × Garlic Naan, $29.40',
+  hint:'The Create Order saga runs across four services.',
+  saga:'CreateOrderSaga',
+  layout:createOrderLayout(['account_events:2']),
+  seed:()=>{
+    seedNewOrder();
+    seed([appendAccountEvent(1,'AccountCreated')]);
+  },
+  run:async(context)=>{
+    const authorize=await createOrderUntilPayment(context);
+    const authorized=context.success(authorize);
+    const confirmTicket=kitchenCommand(context,'ConfirmCreateTicket');
+    const confirmed=context.success(confirmTicket);
+    const orderAuthorized=orderEvent(context,'OrderAuthorized');
+    await participate({
+      service:'accounting',command:authorize,reply:authorized,
+      narration:'The Accounting Service replays the account from its events, then appends a new one.',
+      work:[replayAccount(),appendAccountEvent(2,'AccountAuthorized',dollars(totalOf(ITEMS)))],
+    });
+    await advance(authorized,'The payment is authorized. From here, the saga only moves forward.',[
+      enqueue('order',confirmTicket),
+      moveSaga({step:4,awaits:'ConfirmCreateTicket',change:'UPDATE saga_instances: current_step is 4'}),
+    ]);
+    say('The saga tells the Kitchen Service to unlock the ticket.');
+    await publish('order',confirmTicket);
+    await participate({
+      service:'kitchen',command:confirmTicket,reply:confirmed,
+      narration:'The ticket moves to AWAITING_ACCEPTANCE. The restaurant can accept it now.',
+      work:[readTicket(),setTicket(context,'AWAITING_ACCEPTANCE')],
+    });
+    await advance(confirmed,'The last saga transaction approves the order and completes the saga.',[
+      setOrder(context,'APPROVED'),
+      enqueue('order',orderAuthorized),
+      moveSaga({status:'COMPLETED',step:6,change:'UPDATE saga_instances: the saga is COMPLETED'}),
+    ]);
+    say('The relay publishes OrderAuthorized, so other services can learn about the approval.');
+    await publish('order',orderAuthorized);
+    say('Order History marks the order as APPROVED. Delivery has no handler for this event, so it skips it.');
+    await Promise.all([skipEvent('delivery',orderAuthorized),handleEvent('history',orderAuthorized,[setHistory(context,'APPROVED')],300)]);
+    note('client','GET /orders/{id}<br>returns <b>APPROVED</b>');
+    return [['Order Service',`Order ${context.id} is APPROVED`],['Kitchen Service','The ticket waits for the restaurant']];
+  },
+};
+
+const declinePayment={
+  id:'payment-declined',group:'Orders',name:'Place an order, payment declined',request:'POST /orders',button:'Place order',
+  subject:'The same order, but the consumer has no account yet',
+  hint:'The saga fails at the payment step and undoes its earlier work.',
+  saga:'CreateOrderSaga',
+  layout:createOrderLayout(['account_events']),
+  seed:seedNewOrder,
+  run:async(context)=>{
+    const authorize=await createOrderUntilPayment(context);
+    const declined=context.failure(authorize,'account.not_found');
+    const cancelTicket=kitchenCommand(context,'CancelCreateTicket');
+    const cancelled=context.success(cancelTicket);
+    const orderRejected=orderEvent(context,'OrderRejected');
+    await consume('accounting',authorize);
+    say('The consumer has no account, so the Accounting Service refuses. The first transaction rolls back.');
+    await failedTransaction('accounting','cannot authorize the payment',[
+      markProcessed('accounting',authorize),
+      read('accounting','account_events','SELECT account_events: no account for this consumer'),
+    ],'account.not_found');
+    say('A second transaction saves the failure reply. A refusal is a normal answer, not a crash.');
+    await transaction('accounting','saves a failure reply',[markProcessed('accounting',authorize),enqueue('accounting',declined)]);
+    await publish('accounting',declined);
+    await advance(declined,'The saga turns around. It stores PAYMENT_DECLINED and goes back through its steps.',[
+      enqueue('order',cancelTicket),
+      moveSaga({step:2,failed:3,awaits:'CancelCreateTicket',change:'UPDATE saga_instances: is_compensating, PAYMENT_DECLINED, current_step is 2'}),
+    ]);
+    say('The saga undoes the ticket first.');
+    await publish('order',cancelTicket);
+    await participate({
+      service:'kitchen',command:cancelTicket,reply:cancelled,
+      narration:'The Kitchen Service cancels the ticket. The restaurant never saw it.',
+      work:[readTicket(),setTicket(context,'CANCELLED')],
+    });
+    await advance(cancelled,'The consumer step has nothing to undo. The saga rejects the order and ends.',[
+      put('order','orders','order',orderRow(context,'REJECTED','<small>PAYMENT_DECLINED</small>'),`UPDATE orders: ${context.id} is REJECTED, PAYMENT_DECLINED`),
+      enqueue('order',orderRejected),
+      moveSaga({status:'COMPENSATED',step:-1,failed:3,change:'UPDATE saga_instances: the saga is COMPENSATED'}),
+    ]);
+    say('The relay publishes OrderRejected.');
+    await publish('order',orderRejected);
+    say('Delivery cancels its delivery. Order History marks the order as REJECTED.');
+    await Promise.all([
+      handleEvent('delivery',orderRejected,[setDelivery(context,'CANCELLED')]),
+      handleEvent('history',orderRejected,[setHistory(context,'REJECTED')],300),
+    ]);
+    note('client','GET /orders/{id}<br>returns <b>REJECTED</b>');
+    return [['Order Service',`Order ${context.id} is REJECTED`],['Reason','PAYMENT_DECLINED']];
+  },
+};
+
+const changeOrderLayout=(steps,accountLines)=>({
+  lead:{service:'order',tables:['orders','order_line_items'],saga:steps,outbox:4,processed:2},
+  topics:[
+    kafkaTopic('kitchen-service.commands',2,['kitchen']),
+    kafkaTopic('accounting-service.commands',1,['accounting']),
+    kafkaTopic(REPLIES,3,['order']),
+    kafkaTopic('order.events',1,['delivery','history'],2),
+  ],
+  side:[
+    {service:'kitchen',tables:['tickets','ticket_line_items','processed_messages','outbox_messages:2']},
+    {service:'accounting',tables:[`account_events:${accountLines}`,'processed_messages','outbox_messages']},
+    {service:'delivery',tables:['deliveries','processed_messages']},
+    {service:'history',tables:['order_history','processed_messages']},
+  ],
+});
+
+const reviseOrder={
+  id:'revise-order',group:'Orders',name:'Revise an order',request:'POST /orders/{id}/revise',button:'Revise order',
+  subject:'Chicken Vindaloo goes from 2 to 3, so $29.40 becomes $42.35',
+  hint:'The order is already approved, and the restaurant has not accepted the ticket yet.',
+  saga:'ReviseOrderSaga',
+  layout:changeOrderLayout(['Request revision','Lock ticket','Revise payment','Revise ticket','Revise order'],3),
+  seed:(context)=>{
+    seedApprovedOrder(context);
+    seed([setTicket(context,'AWAITING_ACCEPTANCE'),put('kitchen','ticket_line_items','items',itemsRow(ITEMS)),setDelivery(context,'PENDING','no courier yet')]);
+  },
+  run:async(context)=>{
+    const revision={ticketId:context.ids.order,revisedLineItems:[{menuItemId:'chicken-vindaloo',quantity:3}]};
+    const begin=kitchenCommand(context,'BeginReviseTicket',revision),begun=context.success(begin);
+    const revisePayment=paymentCommand(context,'ReviseAuthorization',REVISED_ITEMS),paymentRevised=context.success(revisePayment);
+    const confirm=kitchenCommand(context,'ConfirmReviseTicket',revision),confirmed=context.success(confirm);
+    const orderRevised=orderEvent(context,'OrderRevised',{lineItems:priced(REVISED_ITEMS),orderTotal:totalOf(REVISED_ITEMS)});
+
+    await callService({request:'POST /orders/{id}/revise',service:'order'});
+    say('The order is locked as REVISION_PENDING. It keeps its old quantities until the saga ends.');
+    await transaction('order','starts the revision',[
+      read('order','orders','SELECT orders: the order is APPROVED'),
+      setOrder(context,'REVISION_PENDING'),
+      enqueue('order',begin),
+      moveSaga({step:1,awaits:'BeginReviseTicket',change:'INSERT saga_instances: ReviseOrderSaga is RUNNING at step 1'}),
+    ],850);
+    await returnAnswer({service:'order',answer:'200 OK',result:`Order ${context.id}<br><b>REVISION_PENDING</b>`,narration:'The client gets its answer now. The saga does the rest in the background.'});
+
+    say('The saga asks the Kitchen Service to lock the ticket.');
+    await publish('order',begin);
+    await participate({
+      service:'kitchen',command:begin,reply:begun,
+      narration:'The ticket is locked and remembers its previous state. The quantities do not change yet.',
+      work:[readTicket(),setTicket(context,'REVISION_PENDING',{detail:', previous_state is AWAITING_ACCEPTANCE'})],
+    });
+    await advance(begun,'The kitchen can still change the ticket. The next step is the payment.',[
+      enqueue('order',revisePayment),
+      moveSaga({step:2,awaits:'ReviseAuthorization',change:'UPDATE saga_instances: current_step is 2'}),
+    ]);
+    say('This is the go or no-go point. A failure here would unlock the ticket and keep the old order.');
+    await publish('order',revisePayment);
+    await participate({
+      service:'accounting',command:revisePayment,reply:paymentRevised,
+      narration:'The Accounting Service appends the new amount. It never edits an old event.',
+      work:[replayAccount(),appendAccountEvent(3,'AuthorizationRevised',dollars(totalOf(REVISED_ITEMS)))],
+    });
+    await advance(paymentRevised,'The new amount is authorized. Now the saga can only finish.',[
+      enqueue('order',confirm),
+      moveSaga({step:3,awaits:'ConfirmReviseTicket',change:'UPDATE saga_instances: current_step is 3'}),
+    ]);
+    say('The saga tells the Kitchen Service to apply the new quantity.');
+    await publish('order',confirm);
+    await participate({
+      service:'kitchen',command:confirm,reply:confirmed,
+      narration:'The ticket gets the new quantity and returns to its previous state.',
+      work:[readTicket(),setTicket(context,'AWAITING_ACCEPTANCE'),put('kitchen','ticket_line_items','items',itemsRow(REVISED_ITEMS),'UPDATE ticket_line_items: Chicken Vindaloo is 3')],
+    });
+    await advance(confirmed,'The order gets the new quantity too, and the lock is gone.',[
+      setOrder(context,'APPROVED'),
+      put('order','order_line_items','items',itemsRow(REVISED_ITEMS),'UPDATE order_line_items: Chicken Vindaloo is 3'),
+      enqueue('order',orderRevised),
+      moveSaga({status:'COMPLETED',step:5,change:'UPDATE saga_instances: the saga is COMPLETED'}),
+    ]);
+    say('The relay publishes OrderRevised with the full new item list.');
+    await publish('order',orderRevised);
+    say('Order History replaces the items and the total. Delivery does not need this event, so it skips it.');
+    await Promise.all([skipEvent('delivery',orderRevised),handleEvent('history',orderRevised,[setHistory(context,'APPROVED',REVISED_ITEMS)],300)]);
+    note('client','GET /orders/{id}<br>returns <b>$42.35</b>');
+    return [['Order Service',`Order ${context.id} has 3 × Chicken Vindaloo`],['Accounting Service','$42.35 is authorized']];
+  },
+};
+
+const cancelOrder={
+  id:'cancel-order',group:'Orders',name:'Cancel an order',request:'POST /orders/{id}/cancel',button:'Cancel order',
+  subject:'An approved order with an accepted ticket and a courier',
+  hint:'The saga undoes the ticket, the payment, and the delivery.',
+  saga:'CancelOrderSaga',
+  layout:changeOrderLayout(['Request cancel','Lock ticket','Reverse payment','Cancel ticket','Cancel order'],3),
+  seed:(context)=>{
+    seedApprovedOrder(context);
+    seed([setTicket(context,'ACCEPTED',{extra:'ready by 18:30'}),put('kitchen','ticket_line_items','items',itemsRow(ITEMS)),setDelivery(context,'SCHEDULED',`courier ${short(context.ids.courier)}`)]);
+  },
+  run:async(context)=>{
+    const begin=kitchenCommand(context,'BeginCancelTicket'),begun=context.success(begin);
+    const reverse=paymentCommand(context,'ReverseAuthorization',ITEMS),reversed=context.success(reverse);
+    const confirm=kitchenCommand(context,'ConfirmCancelTicket'),confirmed=context.success(confirm);
+    const orderCancelled=orderEvent(context,'OrderCancelled');
+
+    await callService({request:'POST /orders/{id}/cancel',service:'order'});
+    say('Only an APPROVED order can be cancelled. CANCEL_PENDING blocks every other change to this order.');
+    await transaction('order','starts the cancellation',[
+      read('order','orders','SELECT orders: the order is APPROVED'),
+      setOrder(context,'CANCEL_PENDING'),
+      enqueue('order',begin),
+      moveSaga({step:1,awaits:'BeginCancelTicket',change:'INSERT saga_instances: CancelOrderSaga is RUNNING at step 1'}),
+    ],850);
+    await returnAnswer({service:'order',answer:'200 OK',result:`Order ${context.id}<br><b>CANCEL_PENDING</b>`,narration:'The client gets its answer now. The saga does the rest in the background.'});
+
+    say('The saga asks the Kitchen Service first, because the kitchen can still say no.');
+    await publish('order',begin);
+    await participate({
+      service:'kitchen',command:begin,reply:begun,
+      narration:'The ticket is locked and remembers that it was ACCEPTED, in case the saga must go back.',
+      work:[readTicket(),setTicket(context,'CANCEL_PENDING',{detail:', previous_state is ACCEPTED'})],
+    });
+    await advance(begun,'The kitchen agrees. The next step gives the money back.',[
+      enqueue('order',reverse),
+      moveSaga({step:2,awaits:'ReverseAuthorization',change:'UPDATE saga_instances: current_step is 2'}),
+    ]);
+    say('This is the go or no-go point. A failure here would unlock the ticket and keep the order.');
+    await publish('order',reverse);
+    await participate({
+      service:'accounting',command:reverse,reply:reversed,
+      narration:'The Accounting Service appends a reversal. The old authorization stays in the history.',
+      work:[replayAccount(),appendAccountEvent(3,'AuthorizationReversed')],
+    });
+    await advance(reversed,'The authorization is reversed. Now the saga can only finish.',[
+      enqueue('order',confirm),
+      moveSaga({step:3,awaits:'ConfirmCancelTicket',change:'UPDATE saga_instances: current_step is 3'}),
+    ]);
+    say('The saga tells the Kitchen Service to cancel the ticket for good.');
+    await publish('order',confirm);
+    await participate({
+      service:'kitchen',command:confirm,reply:confirmed,
+      narration:'The ticket is CANCELLED. The kitchen does not cook this order.',
+      work:[readTicket(),setTicket(context,'CANCELLED')],
+    });
+    await advance(confirmed,'The last saga transaction cancels the order and completes the saga.',[
+      setOrder(context,'CANCELLED'),
+      enqueue('order',orderCancelled),
+      moveSaga({status:'COMPLETED',step:5,change:'UPDATE saga_instances: the saga is COMPLETED'}),
+    ]);
+    say('The relay publishes OrderCancelled.');
+    await publish('order',orderCancelled);
+    say('Delivery removes the plan, so the courier is free again. Order History marks the order as CANCELLED.');
+    await Promise.all([
+      handleEvent('delivery',orderCancelled,[setDelivery(context,'CANCELLED','no courier')]),
+      handleEvent('history',orderCancelled,[setHistory(context,'CANCELLED')],300),
+    ]);
+    note('client','GET /orders/{id}<br>returns <b>CANCELLED</b>');
+    return [['Order Service',`Order ${context.id} is CANCELLED`],['Delivery Service','The courier is free again']];
+  },
+};
+
+const acceptTicket={
+  id:'accept-ticket',group:'Kitchen and delivery',name:'Accept a ticket',request:'POST /tickets/{id}/accept',button:'Accept ticket',
+  subject:'The restaurant accepts the ticket, ready by 18:30',
+  hint:'One event is enough here. There is no saga.',
+  layout:{
+    lead:{service:'kitchen',tables:['tickets','ticket_line_items'],outbox:1},
+    topics:[kafkaTopic('ticket.events',1,['delivery'])],
+    side:[{service:'delivery',tables:['deliveries:2','couriers:2','processed_messages']}],
+  },
+  seed:(context)=>{
+    context.busyCourier=short(uuid());
+    seed([
+      setTicket(context,'AWAITING_ACCEPTANCE'),
+      put('kitchen','ticket_line_items','items',itemsRow(ITEMS)),
+      put('delivery','deliveries','other',`${short(uuid())} ${state('SCHEDULED')} <i>courier ${context.busyCourier}</i>`),
+      setDelivery(context,'PENDING','no courier yet'),
+      put('delivery','couriers','busy',`${context.busyCourier} <i>available</i>`),
+      put('delivery','couriers','free',`${short(context.ids.courier)} <i>available</i>`),
+    ]);
+  },
+  run:async(context)=>{
+    const readyBy=new Date();
+    readyBy.setDate(readyBy.getDate()+1);
+    readyBy.setHours(18,30,0,0);
+    const accepted=context.event('TicketAccepted','ticket.events','Ticket',context.ids.order,{ticketId:context.ids.order,readyBy:readyBy.toISOString()});
+    const courier=short(context.ids.courier);
+    await callService({request:'POST /tickets/{id}/accept',service:'kitchen'});
+    say('The Kitchen Service checks the admin role. One transaction saves the new state and the event.');
+    await transaction('kitchen','accepts the ticket',[
+      readTicket(),
+      setTicket(context,'ACCEPTED',{extra:'ready by 18:30',detail:', ready_by is 18:30'}),
+      enqueue('kitchen',accepted),
+    ],1000);
+    await returnAnswer({service:'kitchen',answer:'200 OK',result:'Ticket is <b>ACCEPTED</b>',narration:'The restaurant gets its answer now.'});
+    say('The outbox relay publishes TicketAccepted to Kafka.');
+    await publish('kitchen',accepted);
+    say('The Delivery Service picks the available courier with the fewest scheduled deliveries.');
+    await handleEvent('delivery',accepted,[
+      read('delivery','deliveries','SELECT deliveries: load the delivery'),
+      read('delivery','couriers',`SELECT couriers: ${courier} has the fewest deliveries`),
+      setDelivery(context,'SCHEDULED',`courier ${courier}`),
+    ]);
+    return [['Kitchen Service',`Ticket ${context.id} is ACCEPTED`],['Delivery Service',`Courier ${courier} has the delivery`]];
+  },
+};
+
+const fillPart=(name,html)=>{
+  const part=stage.querySelector(`[data-part="${name}"]`);
+  part.classList.add('filled');
+  part.lastElementChild.innerHTML=html;
+  flash(part.lastElementChild);
+};
+const askForPart=async({service,path,look,part,value})=>{
+  await execute('gateway',`Sends GET ${path}`,[service],()=>fly(`GET ${path}`,'http',card('gateway'),firstTable(service),1500));
+  await execute(service,look.change,[],async()=>{
+    look.reads.classList.add('reading');
+    await wait(1400);
+    look.reads.classList.remove('reading');
+  });
+  await execute(service,`Returns the ${part}`,['response'],()=>fly('200 OK','http',firstTable(service),stage.querySelector(`[data-part="${part}"] div`),1400));
+  fillPart(part,value);
+  record(`${NAMES[service]}: answers GET ${path}`,[look.change]);
+};
+
+const orderDetails={
+  id:'order-details',group:'Queries',name:'Get order details',request:'GET /orders/{id}',button:'Get order details',
+  subject:'One screen with the order, the ticket, the delivery, and the payment',
+  hint:'The API Gateway asks four services and joins the answers. Kafka is not used.',
+  layout:{
+    lead:{service:'order',tables:['orders','order_line_items']},
+    response:['order','ticket','delivery','authorization','unavailable'],
+    side:[
+      {service:'kitchen',tables:['tickets']},
+      {service:'delivery',tables:['deliveries']},
+      {service:'accounting',tables:['account_events:2']},
+    ],
+  },
+  seed:(context)=>seed([
+    setOrder(context,'APPROVED'),
+    put('order','order_line_items','items',itemsRow(ITEMS)),
+    setTicket(context,'ACCEPTED',{extra:'ready by 18:30'}),
+    setDelivery(context,'SCHEDULED',`courier ${short(context.ids.courier)}`),
+    appendAccountEvent(1,'AccountCreated'),
+    appendAccountEvent(2,'AccountAuthorized',dollars(totalOf(ITEMS))),
+  ]),
+  run:async(context)=>{
+    say('The client asks one question. The data lives in four services.');
+    note('client','Waiting for the answer');
+    record('Client: sends GET /orders/{id} to the API Gateway');
+    await execute('client','Sends GET /orders/{id}',['gateway'],()=>fly('GET /orders/{id}','http',card('client'),card('gateway'),1500));
+    note('gateway','<b>Token is valid</b>');
+    await execute('gateway','Verifies the access token',[],()=>wait(1100));
+    record('API Gateway: verifies the token and starts to compose the answer');
+    say('The Order Service goes first. It checks who owns the order, and it knows the consumer id.');
+    await askForPart({service:'order',path:'/orders/{id}',part:'order',look:read('order','orders','SELECT orders: the caller owns it'),value:`${state('APPROVED')} ${dollars(totalOf(ITEMS))}, Ajanta`});
+    say('The other three calls run in parallel. Each one has a timeout of 2 seconds.');
+    await Promise.all([
+      askForPart({service:'kitchen',path:'/tickets/{id}',part:'ticket',look:read('kitchen','tickets','SELECT tickets'),value:`${state('ACCEPTED')} ready by 18:30`}),
+      askForPart({service:'delivery',path:'/deliveries/{id}',part:'delivery',look:read('delivery','deliveries','SELECT deliveries'),value:`${state('SCHEDULED')} courier ${short(context.ids.courier)}`}),
+      askForPart({service:'accounting',path:'/accounts/{id}/authorizations/{orderId}',part:'authorization',look:read('accounting','account_events','SELECT account_events: replay the account'),value:`${dollars(totalOf(ITEMS))}, not reversed`}),
+    ]);
+    say('Every part arrived. If a service fails, its part is null and its name goes in unavailable.');
+    fillPart('unavailable','none');
+    record('API Gateway: joins the four answers');
+    await execute('gateway','Joins the four answers',['response'],()=>wait(2300));
+    await execute('gateway','Returns 200 OK to the client',['client','response'],()=>fly('200 OK','http',card('response'),card('client'),1600));
+    note('client','Has the full order');
+    record('Client: receives 200 OK with all four parts');
+    return [['API Gateway','Four answers became one response'],['Client','The order is APPROVED, and a courier is assigned']];
+  },
+};
+
+const orderHistory={
+  id:'order-history',group:'Queries',name:'Search the order history',request:'GET /orders?consumerId=',button:'Search orders',
+  subject:'Orders of one consumer with the word “vindaloo”',
+  hint:'One service answers from its own read model. Kafka filled this table earlier.',
+  layout:{
+    lead:{service:'history',tables:['order_history:3']},
+    response:['orders[0]','orders[1]','nextPageToken'],
+    side:[{service:'order',tables:['orders']}],
+  },
+  seed:(context)=>{
+    context.older=short(uuid());
+    seed([
+      put('history','order_history','first',`${context.id} <i>Ajanta</i> ${state('APPROVED')}`),
+      put('history','order_history','second',`${short(uuid())} <i>Sushi Ko</i> ${state('APPROVED')}`),
+      put('history','order_history','third',`${context.older} <i>Ajanta</i> ${state('CANCELLED')}`),
+    ]);
+    note('order','Not called');
+  },
+  run:async(context)=>{
+    await callService({request:'GET /orders?consumerId=…',service:'history'});
+    note('order','Not called');
+    say('A consumer can read only their own history. An admin can read any history.');
+    await execute('history','Checks that the caller is this consumer',[],()=>wait(1700));
+    say('One query on one table. The keywords have a GIN index, and the newest order comes first.');
+    const matches=['first','third'].map((key)=>table('history','order_history').querySelector(`[data-key="${key}"]`));
+    record('Order History Service: searches its read model',['SELECT order_history: consumer_id matches, keywords contain “vindaloo”, newest first']);
+    await execute('history','SELECT order_history: keywords contain “vindaloo”',[],async()=>{
+      matches.forEach((row)=>row.classList.add('reading'));
+      await wait(2500);
+      matches.forEach((row)=>row.classList.remove('reading'));
+    });
+    say('Two orders match. There is no next page, so the token is null.');
+    await execute('history','Builds the response',['response'],async()=>{
+      fillPart('orders[0]',`${context.id} ${state('APPROVED')} Ajanta`);
+      await wait(700);
+      fillPart('orders[1]',`${context.older} ${state('CANCELLED')} Ajanta`);
+      await wait(700);
+      fillPart('nextPageToken','null');
+      await wait(900);
+    });
+    await returnAnswer({service:'history',answer:'200 OK',result:'Has 2 orders',narration:'The answer needs no call to another service. It can lag the write side by a short time.'});
+    return [['Order History Service','2 orders match'],['Order Service','Was never called']];
+  },
+};
+
+const registerConsumer={
+  id:'register-consumer',group:'Setup',name:'Register a consumer',request:'POST /auth/register',button:'Register consumer',
+  subject:'Ada Lovelace creates an account',
+  hint:'The Accounting Service opens an account in the background.',
+  layout:{
+    lead:{service:'consumer',tables:['consumers'],outbox:1},
+    topics:[kafkaTopic('consumer.events',1,['accounting'])],
+    side:[{service:'accounting',tables:['account_events','processed_messages']}],
+  },
+  seed:()=>{},
+  run:async(context)=>{
+    const consumer=context.ids.consumer;
+    const created=context.event('ConsumerCreated','consumer.events','Consumer',consumer,{consumerId:consumer,name:{firstName:'Ada',lastName:'Lovelace'}});
+    await callService({request:'POST /auth/register',service:'consumer',isPublic:true});
+    say('The Consumer Service never stores the password. It stores an Argon2 hash.');
+    record('Consumer Service: hashes the password with Argon2');
+    await execute('consumer','Hashes the password with Argon2',[],()=>wait(1900));
+    say('One transaction saves the consumer and the event.');
+    await transaction('consumer','registers the consumer',[
+      put('consumer','consumers','consumer',`${short(consumer)} <b>Ada Lovelace</b>`,`INSERT consumers: ${short(consumer)}`),
+      enqueue('consumer',created),
+    ],1100);
+    await returnAnswer({service:'consumer',answer:'201 Created',result:'Registered as<br><b>Ada Lovelace</b>',narration:'The client gets its answer now. The next step for the client is to sign in.'});
+    say('The outbox relay publishes ConsumerCreated to Kafka.');
+    await publish('consumer',created);
+    say('The Accounting Service opens an account. Before this commit, a payment for this consumer is declined.');
+    await handleEvent('accounting',created,[
+      read('accounting','account_events','SELECT account_events: no account yet'),
+      appendAccountEvent(1,'AccountCreated'),
+    ]);
+    return [['Consumer Service','Ada Lovelace is registered'],['Accounting Service','The account is open']];
+  },
+};
+
+const createRestaurant={
+  id:'create-restaurant',group:'Setup',name:'Add a restaurant',request:'POST /restaurants',button:'Add restaurant',
+  subject:'Ajanta, with 2 menu items',
+  hint:'Three services keep their own copy of what they need.',
+  layout:{
+    lead:{service:'restaurant',tables:['restaurants','menu_items:2'],outbox:1},
+    topics:[kafkaTopic('restaurant.events',1,['order','kitchen','delivery'])],
+    side:[
+      {service:'order',tables:['restaurants','restaurant_menu_items:2','processed_messages']},
+      {service:'kitchen',tables:['restaurants','restaurant_menu_items:2','processed_messages']},
+      {service:'delivery',tables:['restaurants','processed_messages']},
+    ],
+  },
+  seed:()=>{},
+  run:async(context)=>{
+    const restaurant=context.ids.restaurant,id=short(restaurant);
+    const created=context.event('RestaurantCreated','restaurant.events','Restaurant',restaurant,{restaurantId:restaurant,name:'Ajanta',address:ADDRESS,menu:{items:MENU}});
+    await callService({request:'POST /restaurants',service:'restaurant'});
+    say('The Restaurant Service checks the admin role. One transaction saves the restaurant and the event.');
+    await transaction('restaurant','adds the restaurant',[
+      put('restaurant','restaurants','restaurant',`${id} <b>Ajanta</b>`,`INSERT restaurants: ${id}, Ajanta`),
+      replaceRows('restaurant','menu_items',menuRows(MENU),'INSERT menu_items: 2 rows'),
+      enqueue('restaurant',created),
+    ],1000);
+    await returnAnswer({service:'restaurant',answer:'201 Created',result:'Restaurant<br><b>Ajanta</b> exists',narration:'The client gets its answer now. The copies follow a moment later.'});
+    say('The outbox relay publishes RestaurantCreated with the address and the full menu.');
+    await publish('restaurant',created);
+    say('Each service copies only what it needs: prices for Order, item ids for Kitchen, the address for Delivery.');
+    await Promise.all([
+      handleEvent('order',created,[
+        put('order','restaurants','restaurant',`${id} <b>Ajanta</b>`,`INSERT restaurants: ${id}, Ajanta`),
+        replaceRows('order','restaurant_menu_items',menuRows(MENU),'INSERT restaurant_menu_items: names and prices'),
+      ]),
+      handleEvent('kitchen',created,[
+        put('kitchen','restaurants','restaurant',id,`INSERT restaurants: ${id}`),
+        replaceRows('kitchen','restaurant_menu_items',menuIds(MENU),'INSERT restaurant_menu_items: ids only'),
+      ],250),
+      handleEvent('delivery',created,[put('delivery','restaurants','restaurant',`${id} <i>1 Main St, Oakland</i>`,`INSERT restaurants: ${id} and its address`)],500),
+    ]);
+    say('A consumer can order from Ajanta now, even if the Restaurant Service is down.');
+    return [['Restaurant Service','Ajanta is open for orders'],['Order, Kitchen, Delivery','Each has its own copy']];
+  },
+};
+
+const replaceMenu={
+  id:'replace-menu',group:'Setup',name:'Replace a menu',request:'PUT /restaurants/{id}/menu',button:'Replace menu',
+  subject:'Chicken Vindaloo costs $13.95 now, and Mango Lassi is new',
+  hint:'The event carries the full new menu, not the difference.',
+  layout:{
+    lead:{service:'restaurant',tables:['restaurants','menu_items:3'],outbox:1},
+    topics:[kafkaTopic('restaurant.events',1,['order','kitchen','delivery'],1)],
+    side:[
+      {service:'order',tables:['restaurant_menu_items:3','processed_messages']},
+      {service:'kitchen',tables:['restaurant_menu_items:3','processed_messages']},
+      {service:'delivery',tables:['restaurants','processed_messages']},
+    ],
+  },
+  seed:({ids})=>seed([
+    put('restaurant','restaurants','restaurant',`${short(ids.restaurant)} <b>Ajanta</b>`),
+    replaceRows('restaurant','menu_items',menuRows(MENU)),
+    replaceRows('order','restaurant_menu_items',menuRows(MENU)),
+    replaceRows('kitchen','restaurant_menu_items',menuIds(MENU)),
+    put('delivery','restaurants','restaurant',`${short(ids.restaurant)} <i>1 Main St, Oakland</i>`),
+  ]),
+  run:async(context)=>{
+    const restaurant=context.ids.restaurant;
+    const revised=context.event('RestaurantMenuRevised','restaurant.events','Restaurant',restaurant,{restaurantId:restaurant,menu:{items:NEW_MENU}});
+    await callService({request:'PUT /restaurants/{id}/menu',service:'restaurant'});
+    say('The Restaurant Service replaces every menu row in one transaction, and saves the event with it.');
+    await transaction('restaurant','replaces the menu',[
+      read('restaurant','restaurants','SELECT restaurants: load the restaurant'),
+      put('restaurant','restaurants','restaurant',`${short(restaurant)} <b>Ajanta</b>`,'UPDATE restaurants: the version goes up'),
+      replaceRows('restaurant','menu_items',menuRows(NEW_MENU),'DELETE and INSERT menu_items: 3 rows'),
+      enqueue('restaurant',revised),
+    ],950);
+    await returnAnswer({service:'restaurant',answer:'204 No Content',result:'The menu is saved',narration:'The client gets its answer now. The other services still have the old menu.'});
+    say('The outbox relay publishes RestaurantMenuRevised with the full new menu.');
+    await publish('restaurant',revised);
+    say('Order and Kitchen replace their copies. Delivery has no use for a menu, so it skips the event.');
+    await Promise.all([
+      handleEvent('order',revised,[replaceRows('order','restaurant_menu_items',menuRows(NEW_MENU),'Replaces restaurant_menu_items: names and prices')]),
+      handleEvent('kitchen',revised,[replaceRows('kitchen','restaurant_menu_items',menuIds(NEW_MENU),'DELETE and INSERT restaurant_menu_items: ids only')],250),
+      skipEvent('delivery',revised),
+    ]);
+    say('New orders use the new prices. Older orders keep the price they were placed with.');
+    return [['Restaurant Service','The menu has 3 items'],['Order and Kitchen','Both copies are up to date']];
+  },
+};
+
+const FLOWS=[placeOrder,declinePayment,reviseOrder,cancelOrder,acceptTicket,orderDetails,orderHistory,registerConsumer,createRestaurant,replaceMenu];
+
+const headHtml=(title)=>`<div class="head"><h2>${title}</h2><span class="note"></span></div>`;
+const tableHtml=(specification)=>{
+  const [name,lines=1]=specification.split(':');
+  return `<div class="table"><span class="label">${name}</span><div class="rows" data-table="${name}" style="--lines:${lines}"></div></div>`;
+};
+const leadHtml=({service,tables,saga,outbox,processed})=>`<section class="card lead" data-service="${service}">${headHtml(NAMES[service])}
+  <div>${tables.map(tableHtml).join('')}</div>
+  ${saga?`<div>${tableHtml('saga_instances:2')}<ol class="track" aria-label="Saga steps">${saga.map((step)=>`<li>${step}</li>`).join('')}</ol></div>`:''}
+  ${outbox?`<div><span class="label">outbox_messages</span><div class="outbox" data-table="outbox_messages">${'<div class="slot"></div>'.repeat(outbox)}</div></div>`:''}
+  ${processed?`<div><span class="label">processed_messages</span><div class="rows" data-table="processed_messages" style="--lines:${processed}"></div></div>`:''}
+</section>`;
+const topicHtml=({name,slots,readers,firstOffset})=>{
+  const names=readers.map((service)=>`<span data-reader="${service}">${NAMES[service].replace(' Service','').replace('Order History','History')}</span>`).join('');
+  const slot=(offset)=>`<li><span class="offset">${offset}</span><span class="pill hidden"></span><span class="readers" style="visibility:hidden">${names}</span></li>`;
+  return `<div class="topic" data-topic="${name}"><h3>${name}</h3><ol>${Array.from({length:slots},(unused,index)=>slot(firstOffset+index)).join('')}</ol></div>`;
+};
+const kafkaHtml=(topics)=>`<section class="card centre" data-service="kafka"><div class="head"><h2>Kafka</h2><div class="legend"><span class="command">Command</span><span class="reply">Reply</span><span class="event">Event</span></div></div>${topics.map(topicHtml).join('')}</section>`;
+const responseHtml=(parts)=>`<section class="card centre response" data-service="response"><div class="head"><h2>Response</h2></div>${parts.map((part)=>`<div class="part" data-part="${part}"><h3>${part}</h3><div>empty</div></div>`).join('')}</section>`;
+const sideHtml=(services)=>{
+  const hasLongName=services.some(({tables})=>tables.some((name)=>name.startsWith('restaurant_menu_items')));
+  return `<div class="right" style="--label:${hasLongName?142:128}px">${services.map(({service,tables})=>`<section class="card" data-service="${service}">${headHtml(NAMES[service])}${tables.map(tableHtml).join('')}</section>`).join('')}</div>`;
+};
+
+let selected=placeOrder;
+const prepare=()=>{
+  currentRun+=1;
+  executing.clear();
+  flights.innerHTML='<svg></svg>';
+  entries.innerHTML='';
+  byId('record').hidden=true;
+  const {lead,topics,response,side}=selected.layout;
+  byId('map').classList.toggle('spacious',!lead.saga);
+  byId('map').innerHTML=`<div class="left"><div class="entry">${['client','gateway'].map((service)=>`<section class="card" data-service="${service}">${headHtml(NAMES[service])}</section>`).join('')}</div>${leadHtml(lead)}</div>${topics?kafkaHtml(topics):responseHtml(response)}${sideHtml(side)}`;
+  note('client','Ready');
+  note('gateway','Checks every token');
+  const context=newContext(selected.saga);
+  selected.seed(context);
+  showStatus('','Ready',[[selected.name,selected.subject]]);
+  byId('narration').textContent=selected.hint;
+  startButton.textContent=selected.button;
+  startButton.disabled=false;
+  return context;
+};
+const start=async()=>{
+  const context=prepare();
+  startButton.disabled=true;
+  startButton.textContent='In progress';
+  const result=await selected.run(context);
+  await wait(900);
+  showStatus('finished','Finished',result);
+  say('Scroll down to read every change in order.');
+  byId('record').hidden=false;
+  startButton.textContent=`${selected.button} again`;
+  startButton.disabled=false;
+};
+
+const select=(flow)=>{
+  selected=flow;
+  history.replaceState(null,'',`#${flow.id}`);
+  document.querySelectorAll('.flow').forEach((element)=>element.setAttribute('aria-current',String(element.dataset.flow===flow.id)));
+  prepare();
+};
+const showSidebar=(isOpen)=>{
+  byId('shell').classList.toggle('collapsed',!isOpen);
+  byId('toggle').setAttribute('aria-expanded',String(isOpen));
+  byId('toggle').setAttribute('aria-label',isOpen?'Collapse the sidebar':'Expand the sidebar');
+};
+const fitStage=()=>{
+  const scale=Math.max(SMALLEST_SCALE,Math.min(byId('viewport').clientWidth/STAGE_WIDTH,innerHeight/STAGE_HEIGHT));
+  stage.style.transform=`scale(${scale})`;
+  byId('fit').style.width=`${STAGE_WIDTH*scale}px`;
+  byId('fit').style.height=`${STAGE_HEIGHT*scale}px`;
+};
+
+byId('flows').innerHTML=[...new Set(FLOWS.map((flow)=>flow.group))].map((group)=>`<h2>${group}</h2>${FLOWS.filter((flow)=>flow.group===group).map((flow)=>`<button class="flow" type="button" data-flow="${flow.id}"><b>${flow.name}</b><span>${flow.request}</span></button>`).join('')}`).join('');
+byId('flows').addEventListener('click',(event)=>{
+  const chosen=event.target.closest('.flow');
+  if(chosen) select(FLOWS.find((flow)=>flow.id===chosen.dataset.flow));
+});
+byId('toggle').addEventListener('click',()=>showSidebar(byId('shell').classList.contains('collapsed')));
+startButton.addEventListener('click',start);
+new ResizeObserver(fitStage).observe(byId('viewport'));
+addEventListener('resize',fitStage);
+
+showSidebar(innerWidth>NARROW_SCREEN);
+select(FLOWS.find((flow)=>`#${flow.id}`===location.hash)??placeOrder);
+fitStage();
+}
+</script>
+</body>
+</html>
