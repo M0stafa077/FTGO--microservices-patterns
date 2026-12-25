@@ -89,31 +89,17 @@ Each service checks the access token again, and applies its own role and ownersh
 
 `POST /orders` creates the order in `APPROVAL_PENDING` and starts the Create Order saga in the same transaction. The client gets the order id at once. The saga then runs in the background.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Consumer as Consumer
-    participant ApiGateway as API Gateway
-    participant OrderService as Order Service
-    participant ConsumerService as Consumer Service
-    participant KitchenService as Kitchen Service
-    participant AccountingService as Accounting Service
+1. The Order Service sends `ValidateOrderByConsumer` to the Consumer Service.
+2. It sends `CreateTicket` to the Kitchen Service, which creates the ticket in `CREATE_PENDING`.
+3. It sends `Authorize` to the Accounting Service.
+4. It sends `ConfirmCreateTicket` to the Kitchen Service, which moves the ticket to `AWAITING_ACCEPTANCE`.
+5. It moves the order to `APPROVED` and publishes `OrderAuthorized`.
 
-    Consumer->>ApiGateway: POST /orders
-    ApiGateway->>OrderService: POST /orders
-    OrderService->>OrderService: Order APPROVAL_PENDING, start saga
-    OrderService-->>Consumer: 201 Created
+This is one real order in Jaeger, from `POST /orders` to the `CreateTicket` command. The client has its answer after 15 ms, and the whole saga ends after 2.3 seconds. The gaps between the bars are mostly messages that wait in an outbox for the relay.
 
-    OrderService->>ConsumerService: ValidateOrderByConsumer
-    ConsumerService-->>OrderService: success
-    OrderService->>KitchenService: CreateTicket
-    KitchenService-->>OrderService: success, ticket CREATE_PENDING
-    OrderService->>AccountingService: Authorize
-    AccountingService-->>OrderService: success
-    OrderService->>KitchenService: ConfirmCreateTicket
-    KitchenService-->>OrderService: success, ticket AWAITING_ACCEPTANCE
-    OrderService->>OrderService: Order APPROVED, publish OrderAuthorized
-```
+[![Jaeger timeline of a POST /orders trace: the API Gateway calls the Order Service, which sends a command to the Consumer Service, reads the reply, and sends a command to the Kitchen Service](.github/images/jaeger-create-order-saga.png)](.github/images/jaeger-create-order-saga-full.png)
+
+Click the image to see the full trace, with every step of the saga.
 
 When a step fails, the saga runs the compensating steps in reverse order. For example, when `Authorize` fails, the saga sends `CancelCreateTicket` and then rejects the order.
 
@@ -169,14 +155,7 @@ Two patterns answer queries whose data lives in more than one service.
 
 **API composition.** The API Gateway is the API composer. It calls the provider services and joins their results in memory.
 
-```mermaid
-flowchart LR
-    Client([Client]) -->|"GET /orders/{orderId}"| ApiGateway{{"API Gateway<br/>(API composer)"}}
-    ApiGateway -->|"GET /orders/{orderId}"| OrderService{{Order Service}} --- OrderDatabase[(Order<br/>database)]
-    ApiGateway -->|"GET /tickets/{ticketId}"| KitchenService{{Kitchen Service}} --- KitchenDatabase[(Kitchen<br/>database)]
-    ApiGateway -->|"GET /deliveries/{deliveryId}"| DeliveryService{{Delivery Service}} --- DeliveryDatabase[(Delivery<br/>database)]
-    ApiGateway -->|"GET /accounts/.../authorizations/..."| AccountingService{{Accounting Service}} --- AccountingEventStore[(Accounting<br/>event store)]
-```
+![Jaeger timeline of a GET /orders/{orderId} trace: the API Gateway calls the Order Service first, then the Kitchen, Delivery, and Accounting Services in parallel](.github/images/jaeger-api-composition.png)
 
 **CQRS.** The Order History Service keeps its own view. Event handlers update the view, and the query API reads it.
 
@@ -194,7 +173,7 @@ flowchart LR
     Client([Client]) -->|"GET /orders?consumerId="| QueryApi
 ```
 
-- **`GET /orders/{orderId}`**: the gateway calls four services in parallel and joins the results. A slow or failed service does not fail the whole response. Its part is left out and listed in `unavailable`.
+- **`GET /orders/{orderId}`**: the gateway reads the order first. Then it calls the Kitchen, Delivery, and Accounting Services in parallel and joins the results. If one of these three is slow or down, the response still succeeds. Its part is left out and listed in `unavailable`.
 - **`GET /orders?consumerId=`**: the Order History Service answers from its own view, with filters and keyset pagination. Event topics keep their messages forever, so the `rebuild` command can replay them and rebuild the view from zero.
 
 ## Tracing
