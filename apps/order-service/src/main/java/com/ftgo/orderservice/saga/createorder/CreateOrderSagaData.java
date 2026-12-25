@@ -1,5 +1,6 @@
 package com.ftgo.orderservice.saga.createorder;
 
+import com.ftgo.orderservice.order.RejectionReason;
 import com.ftgo.orderservice.saga.command.Amount;
 import com.ftgo.orderservice.saga.command.TicketDetails;
 import java.util.UUID;
@@ -11,7 +12,8 @@ record CreateOrderSagaData(
   UUID restaurantId,
   TicketDetails ticketDetails,
   Amount orderTotal,
-  @Nullable UUID ticketId
+  @Nullable UUID ticketId,
+  @Nullable RejectionReason rejectionReason
 ) {
   CreateOrderSagaData withTicketId(UUID newTicketId) {
     return new CreateOrderSagaData(
@@ -20,7 +22,20 @@ record CreateOrderSagaData(
       restaurantId,
       ticketDetails,
       orderTotal,
-      newTicketId
+      newTicketId,
+      rejectionReason
+    );
+  }
+
+  CreateOrderSagaData withRejectionReason(RejectionReason newRejectionReason) {
+    return new CreateOrderSagaData(
+      orderId,
+      consumerId,
+      restaurantId,
+      ticketDetails,
+      orderTotal,
+      ticketId,
+      newRejectionReason
     );
   }
 }

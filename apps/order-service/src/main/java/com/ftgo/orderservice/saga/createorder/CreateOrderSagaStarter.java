@@ -35,6 +35,7 @@ class CreateOrderSagaStarter {
       order.getRestaurantId(),
       ticketDetails,
       Amount.of(order.total()),
+      null,
       null
     );
   }

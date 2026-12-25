@@ -1,6 +1,7 @@
 package com.ftgo.orderservice.saga.createorder;
 
 import com.ftgo.orderservice.order.OrderService;
+import com.ftgo.orderservice.order.RejectionReason;
 import com.ftgo.orderservice.saga.LocalAction;
 import com.ftgo.orderservice.saga.ParticipantCommand;
 import com.ftgo.orderservice.saga.SagaDefinition;
@@ -51,7 +52,7 @@ class CreateOrderSaga implements SagaDefinition<CreateOrderSagaData> {
 
   private static SagaStep<CreateOrderSagaData> rejection(OrderService orderService) {
     return SagaStep.compensateWith(
-      new LocalAction<>(data -> orderService.rejectOrder(data.orderId()))
+      new LocalAction<>(data -> orderService.rejectOrder(data.orderId(), data.rejectionReason()))
     );
   }
 
@@ -62,7 +63,7 @@ class CreateOrderSaga implements SagaDefinition<CreateOrderSagaData> {
         "ValidateOrderByConsumer",
         data -> new ValidateOrderByConsumer(data.consumerId(), data.orderId(), data.orderTotal())
       )
-    );
+    ).onFailure(data -> data.withRejectionReason(RejectionReason.CONSUMER_NOT_VERIFIED));
   }
 
   private static SagaStep<CreateOrderSagaData> ticketCreation() {
@@ -75,9 +76,11 @@ class CreateOrderSaga implements SagaDefinition<CreateOrderSagaData> {
           data.ticketDetails()
         )
       ).withReply(CreateTicketReply.class, (data, reply) -> data.withTicketId(reply.ticketId()));
-    return SagaStep.invoke(createTicket).withCompensation(
-      ParticipantCommand.send(KITCHEN_COMMANDS, "CancelCreateTicket", CreateOrderSaga::ticketOf)
-    );
+    return SagaStep.invoke(createTicket)
+      .withCompensation(
+        ParticipantCommand.send(KITCHEN_COMMANDS, "CancelCreateTicket", CreateOrderSaga::ticketOf)
+      )
+      .onFailure(data -> data.withRejectionReason(RejectionReason.ITEMS_UNAVAILABLE));
   }
 
   private static SagaStep<CreateOrderSagaData> authorization() {
@@ -85,7 +88,7 @@ class CreateOrderSaga implements SagaDefinition<CreateOrderSagaData> {
       ParticipantCommand.<CreateOrderSagaData>send(ACCOUNTING_COMMANDS, "Authorize", data ->
         new Authorize(data.consumerId(), data.orderId(), data.orderTotal())
       )
-    );
+    ).onFailure(data -> data.withRejectionReason(RejectionReason.PAYMENT_DECLINED));
   }
 
   private static SagaStep<CreateOrderSagaData> ticketConfirmation() {

@@ -1,14 +1,18 @@
 package com.ftgo.orderservice.order.dtos;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.ftgo.orderservice.order.RejectionReason;
 import com.ftgo.orderservice.order.entities.Order;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 public record OrderResponse(
   UUID id,
   String state,
+  @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable RejectionReason rejectionReason,
   UUID consumerId,
   UUID restaurantId,
   String restaurantName,
@@ -24,6 +28,7 @@ public record OrderResponse(
     return new OrderResponse(
       order.getId(),
       order.getState().name(),
+      order.getRejectionReason(),
       order.getConsumerId(),
       order.getRestaurantId(),
       order.getRestaurantName(),

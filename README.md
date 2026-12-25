@@ -101,7 +101,7 @@ This is one real order in Jaeger, from `POST /orders` to the `CreateTicket` comm
 
 Click the image to see the full trace, with every step of the saga.
 
-When a step fails, the saga runs the compensating steps in reverse order. For example, when `Authorize` fails, the saga sends `CancelCreateTicket` and then rejects the order.
+When a step fails, the saga runs the compensating steps in reverse order. For example, when `Authorize` fails, the saga sends `CancelCreateTicket` and then rejects the order. The order keeps the reason, and `GET /orders/{orderId}` returns it as `rejectionReason`: `CONSUMER_NOT_VERIFIED`, `ITEMS_UNAVAILABLE`, or `PAYMENT_DECLINED`.
 
 The `*_PENDING` states are semantic locks. While an order is in a pending state, a saga works on it, and the service refuses other cancel or revise requests for it.
 

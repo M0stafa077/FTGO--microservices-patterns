@@ -13,6 +13,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -54,9 +55,9 @@ public class OrderService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY, noRollbackFor = RuleViolationException.class)
-  public void rejectOrder(UUID orderId) {
+  public void rejectOrder(UUID orderId, @Nullable RejectionReason reason) {
     Order order = loadOrder(orderId);
-    order.reject(clock.instant());
+    order.reject(reason, clock.instant());
     orderRepository.save(order);
   }
 

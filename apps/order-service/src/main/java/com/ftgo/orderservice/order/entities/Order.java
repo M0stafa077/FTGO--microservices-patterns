@@ -2,6 +2,7 @@ package com.ftgo.orderservice.order.entities;
 
 import com.ftgo.orderservice.money.Money;
 import com.ftgo.orderservice.order.OrderState;
+import com.ftgo.orderservice.order.RejectionReason;
 import com.ftgo.orderservice.order.RequestedLineItem;
 import com.ftgo.orderservice.order.domainevents.OrderApproved;
 import com.ftgo.orderservice.order.domainevents.OrderCancellationRequested;
@@ -63,6 +64,9 @@ public class Order extends AbstractAggregateRoot<Order> {
 
   @Enumerated(EnumType.STRING)
   private OrderState state;
+
+  @Enumerated(EnumType.STRING)
+  private @Nullable RejectionReason rejectionReason;
 
   @Embedded
   @AttributeOverride(name = "address.street1", column = @Column(name = "delivery_street1"))
@@ -135,8 +139,9 @@ public class Order extends AbstractAggregateRoot<Order> {
     registerEvent(new OrderApproved(this));
   }
 
-  public void reject(Instant now) {
+  public void reject(@Nullable RejectionReason reason, Instant now) {
     move(OrderState.APPROVAL_PENDING, OrderState.REJECTED, now);
+    rejectionReason = reason;
     registerEvent(new OrderRejected(this));
   }
 
